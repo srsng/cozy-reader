@@ -1,4 +1,4 @@
-import { ContextKey, type ContextKeySnapshot } from '$lib/context-keys';
+import { ContextKey, type ContextKeySnapshot } from '$lib/interaction/kernel/context';
 import type { PlatformInfo } from './types';
 
 export function createPlatformInfoContextSnapshot(info: PlatformInfo): ContextKeySnapshot {

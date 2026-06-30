@@ -150,6 +150,29 @@ export const legacyButtonTypeToContributionId: Record<ButtonType, TitleBarContri
     custom: 'legacy.custom'
 };
 
+export const titleBarContributionDefaultIconIds = new Map<TitleBarContributionId, TitleBarIconId>([
+    ['app.icon', 'app'],
+    ['app.zoom', 'zoom'],
+    ['app.themeToggle', 'theme'],
+    ['window.dragRegion', 'move'],
+    ['navigate.home', 'home'],
+    ['navigate.back', 'arrow-left'],
+    ['navigate.settings', 'settings'],
+    ['navigate.backgroundSettings', 'wallpaper'],
+    ['window.refresh', 'refresh'],
+    ['window.toggleAlwaysOnTop', 'pin'],
+    ['window.toggleFullscreen', 'fullscreen'],
+    ['window.minimize', 'min'],
+    ['window.maximize', 'max'],
+    ['window.close', 'close']
+]);
+
+export function getDefaultTitleBarIconId(
+    contributionId: TitleBarContributionId
+): TitleBarIconId | undefined {
+    return titleBarContributionDefaultIconIds.get(contributionId);
+}
+
 const NULLBarConfig: BarConfig = {
     left: [],
     center: [],

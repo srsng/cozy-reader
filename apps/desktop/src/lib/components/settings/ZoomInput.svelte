@@ -3,7 +3,7 @@
     import { Label } from '$ui/label';
     import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-svelte';
     import type { UserSettings } from '$lib/settings';
-    import { COMMAND_SERVICE } from '$lib/commands';
+    import { WORKBENCH } from '$lib/interaction/workbench';
     import { inject } from '$lib/utils/context';
 
     let {
@@ -14,12 +14,12 @@
         disabled?: boolean;
     } = $props();
 
-    const commandService = inject(COMMAND_SERVICE);
+    const workbench = inject(WORKBENCH);
     type ZoomCommandId = 'zoom.in' | 'zoom.out' | 'zoom.reset';
 
     function executeZoom(commandId: ZoomCommandId) {
         if (disabled) return;
-        commandService.execute(commandId);
+        void workbench.executeCommandDetailed({ commandId });
     }
 </script>
 

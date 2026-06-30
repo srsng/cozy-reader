@@ -1,5 +1,5 @@
 import type { UserSettings } from '$lib/settings';
-import { ContextKeyService, type ContextKeySnapshot } from '$lib/context-keys';
+import { ContextKeyService, type ContextKeySnapshot } from '$lib/interaction/kernel/context';
 
 // TODO: hidden settings for tmp
 // export type SettingsTab = 'base' | 'theme' | 'reader';

@@ -4,7 +4,7 @@
     import { Switch } from '$ui/switch';
     import * as Tooltip from '$ui/tooltip';
     import * as NativeSelect from '$ui/native-select';
-    import { MENU_SERVICE } from '$lib/menus';
+    import { WORKBENCH } from '$lib/interaction/workbench';
     import { inject } from '$lib/utils/context';
     import {
         moveTitleBarItemByDirection,
@@ -15,8 +15,8 @@
         type BarSection,
         type TitleBarItemConfig
     } from '$lib/settings/Layout';
-    import { getTitleBarContribution } from '$lib/components/layout/titlebarContributions';
     import { titleBarIconDefinitions } from '$lib/components/layout/titlebarIcons';
+    import { getTitleBarContribution } from '$lib/components/layout/titlebarContributions';
     import { createDeferredInvalidation } from '$lib/utils/deferredInvalidation';
     import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Trash2 } from 'lucide-svelte';
 
@@ -30,7 +30,7 @@
 <script lang="ts">
     import { fade, scale, slide } from 'svelte/transition';
 
-    const menuService = inject(MENU_SERVICE);
+    const workbench = inject(WORKBENCH);
 
     let {
         config = $bindable(),
@@ -47,7 +47,7 @@
         menuChangeVersion += 1;
     });
     $effect(() => {
-        const disposable = menuService.onDidChange(() => {
+        const disposable = workbench.titleBarQuery.onDidChange(() => {
             invalidate.schedule();
         });
 
@@ -78,19 +78,22 @@
     const selectedContribution = $derived.by(() => {
         menuChangeVersion;
         if (!selectedEntry) return null;
-        return getTitleBarContribution(selectedEntry.item.contributionId, menuService);
+        return (
+            getTitleBarContribution(selectedEntry.item.contributionId, workbench.titleBarQuery) ??
+            null
+        );
     });
     const selectedTitle = $derived.by(() => {
         menuChangeVersion;
         if (!selectedEntry) return '';
-        if (!selectedContribution?.menuContribution) {
+        if (!selectedContribution?.menu) {
             return selectedContribution?.title ?? '未知按钮';
         }
-        return menuService.getDisplayTitle(selectedContribution.menuContribution);
+        return selectedContribution.menu.title;
     });
     const selectedDescription = $derived(
         selectedContribution?.description ??
-            selectedContribution?.menuContribution?.description ??
+            selectedContribution?.menu?.description ??
             getFallbackDescription(selectedContribution?.category)
     );
     const canSelectPrevious = $derived(editing && selectedIndex > 0);

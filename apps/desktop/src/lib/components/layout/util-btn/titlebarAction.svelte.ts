@@ -1,14 +1,20 @@
-import { MenuId, type MenuContribution, type MenuService } from '$lib/menus';
+import type { MenuContribution } from '$lib/interaction/kernel/menus';
+import type { WorkbenchFacade } from '$lib/interaction/workbench';
 import { createDeferredInvalidation } from '$lib/utils/deferredInvalidation';
 
-export function createTitleBarAction(menuService: MenuService, id: string, fallbackTitle: string) {
+export function createTitleBarAction(
+    workbench: WorkbenchFacade,
+    id: string,
+    fallbackTitle: string
+) {
+    const { titleBarQuery } = workbench;
     let menuChangeVersion = $state(0);
     const invalidate = createDeferredInvalidation(() => {
         menuChangeVersion += 1;
     });
 
     $effect(() => {
-        const disposable = menuService.onDidChange(() => {
+        const disposable = titleBarQuery.onDidChange(() => {
             invalidate.schedule();
         });
 
@@ -20,30 +26,36 @@ export function createTitleBarAction(menuService: MenuService, id: string, fallb
 
     const contribution = $derived.by((): MenuContribution | undefined => {
         menuChangeVersion;
-        return menuService.getItem(MenuId.TitleBar, id);
+        return titleBarQuery.getContribution(id)?.menu?.contribution;
     });
 
     const title = $derived.by(() => {
         menuChangeVersion;
-        if (!contribution) return fallbackTitle;
-        return menuService.getDisplayTitle(contribution);
+        return titleBarQuery.getContribution(id)?.menu?.title ?? fallbackTitle;
     });
 
     const disabled = $derived.by(() => {
         menuChangeVersion;
-        return !contribution || !menuService.canExecute(contribution);
+        const menu = titleBarQuery.getContribution(id)?.menu;
+        return !menu || !menu.enabled;
     });
 
     const toggled = $derived.by(() => {
         menuChangeVersion;
-        return Boolean(contribution && menuService.isToggled(contribution));
+        return Boolean(titleBarQuery.getContribution(id)?.menu?.toggled);
     });
 
     async function execute(): Promise<boolean> {
-        if (!contribution || !menuService.canExecute(contribution)) return false;
+        if (!contribution || disabled) return false;
 
         try {
-            return await menuService.execute(contribution);
+            const result = await workbench.executeMenuContributionDetailed(contribution);
+            if (result.source !== 'command') return false;
+            if (result.commandResult.status === 'failed') throw result.commandResult.error;
+            return (
+                result.commandResult.status === 'completed' ||
+                result.commandResult.status === 'intent_committed'
+            );
         } catch (error) {
             console.error(`Failed to execute titlebar contribution ${id}:`, error);
             return false;

@@ -5,28 +5,24 @@
     import { m } from '$lib/paraglide/messages';
     import { USER_SETTINGS } from '$lib/stores/userSettings';
     import { inject } from '$lib/utils/context';
-    import { COMMAND_SERVICE } from '$lib/commands';
+    import { WORKBENCH } from '$lib/interaction/workbench';
 </script>
 
 <script lang="ts">
     const { label = false }: { label?: boolean } = $props();
 
     const userSettings = inject(USER_SETTINGS);
-    const commandService = inject(COMMAND_SERVICE);
+    const workbench = inject(WORKBENCH);
     type ZoomCommandId = 'zoom.in' | 'zoom.out' | 'zoom.reset';
 
     function executeZoom(commandId: ZoomCommandId) {
-        commandService.execute(commandId);
+        void workbench.executeCommandDetailed({ commandId });
     }
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="flex gap-2" oncontextmenu={(e) => e.preventDefault()}>
-    <Button
-        size="icon"
-        title={m['settings.zoom-out']()}
-        onclick={() => executeZoom('zoom.out')}
-    >
+    <Button size="icon" title={m['settings.zoom-out']()} onclick={() => executeZoom('zoom.out')}>
         <ZoomOut />
     </Button>
     {#if label}
@@ -36,11 +32,7 @@
             </Label>
         </Button>
     {/if}
-    <Button
-        size="icon"
-        title={m['settings.zoom-in']()}
-        onclick={() => executeZoom('zoom.in')}
-    >
+    <Button size="icon" title={m['settings.zoom-in']()} onclick={() => executeZoom('zoom.in')}>
         <ZoomIn />
     </Button>
     <!-- reset -->

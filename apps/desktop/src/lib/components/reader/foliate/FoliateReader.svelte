@@ -38,12 +38,13 @@
     import { untrack } from 'svelte';
     import { bookDataStore } from '$lib/reader';
     import { readerCommandState } from '$lib/reader/stores/readerCommandState';
-    import { attachIframeKeybindingBridge } from '$lib/keybindings/iframeKeybindingBridge';
+    import { WORKBENCH } from '$lib/interaction/workbench';
+    import { attachIframeKeybindingBridge } from '$lib/interaction/kernel/keybindings/iframeKeybindingBridge';
     import { goReaderHome } from '$utils/route.svelte';
-    import { keybindingManager } from '$lib/keybindings/keybindingManager';
 
     // 获取全局 READER_SETTINGS（响应式）
     const globalReaderSettings = inject(READER_SETTINGS);
+    const workbench = inject(WORKBENCH);
 
     interface Props {
         filePath: string;
@@ -361,7 +362,9 @@
 
             if (!bridgedIframeDocs.has(detail.doc)) {
                 iframeKeybindingDisposers.push(
-                    attachIframeKeybindingBridge(detail.doc, keybindingManager)
+                    attachIframeKeybindingBridge(detail.doc, {
+                        dispatchKeyboardEvent: workbench.dispatchKeybindingEvent
+                    })
                 );
                 bridgedIframeDocs.add(detail.doc);
             }

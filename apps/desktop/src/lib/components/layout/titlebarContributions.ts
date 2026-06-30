@@ -1,32 +1,23 @@
-import type { MenuContribution } from '$lib/menus';
-import { MenuId, type MenuService } from '$lib/menus';
+import {
+    type StaticTitleBarContributionDescriptor,
+    type TitleBarContribution as WorkbenchTitleBarContribution,
+    type TitleBarContributionKind,
+    type TitleBarQuery
+} from '$lib/interaction/workbench/queries/titleBarQuery';
 import AppIconButton from './util-btn/app-icon.svelte';
 import AppTitleButton from './util-btn/app-title.svelte';
 import AppDragButton from './util-btn/app-drag.svelte';
 import ThemeToggleButton from './util-btn/theme-toggle.svelte';
 import ZoomButton from './util-btn/zoom-popover.svelte';
 import AlwaysOnTopButton from './util-btn/main-window-alway-on-top.svelte';
-import { getCommandInvocationKey } from '$lib/commands/invocation';
-import type { TitleBarIconId } from '$lib/settings/Layout';
-import { getDefaultTitleBarIconId, getTitleBarIcon } from './titlebarIcons';
+import { getTitleBarIcon } from './titlebarIcons';
 
-export type TitleBarContributionKind = 'menu' | 'component';
-
-export type TitleBarContribution = {
-    id: string;
-    title: string;
-    description?: string;
-    kind: TitleBarContributionKind;
-    order: number;
-    category: 'application' | 'navigation' | 'window' | 'zoom' | 'theme' | 'legacy';
+export type TitleBarContribution = WorkbenchTitleBarContribution & {
     component?: any;
     icon?: any;
-    iconId?: TitleBarIconId;
-    menuContribution?: MenuContribution;
-    destructive?: boolean;
-    hideWhenDisabled?: boolean;
-    text?: boolean;
 };
+
+export type { TitleBarContributionKind };
 
 export type TitleBarContributionRenderProps = {
     appTitle: string;
@@ -37,16 +28,14 @@ export type TitleBarContributionRenderProps = {
     size?: string;
 };
 
-export const staticTitleBarContributions: TitleBarContribution[] = [
+const staticTitleBarContributionDescriptors: StaticTitleBarContributionDescriptor[] = [
     {
         id: 'app.icon',
         title: '应用图标',
         kind: 'component',
         order: 0,
         category: 'application',
-        component: AppIconButton,
-        iconId: 'app',
-        icon: getTitleBarIcon('app')
+        iconId: 'app'
     },
     {
         id: 'app.title',
@@ -54,7 +43,6 @@ export const staticTitleBarContributions: TitleBarContribution[] = [
         kind: 'component',
         order: 1,
         category: 'application',
-        component: AppTitleButton,
         text: true
     },
     {
@@ -63,9 +51,7 @@ export const staticTitleBarContributions: TitleBarContribution[] = [
         kind: 'component',
         order: 20,
         category: 'zoom',
-        component: ZoomButton,
-        iconId: 'zoom',
-        icon: getTitleBarIcon('zoom')
+        iconId: 'zoom'
     },
     {
         id: 'app.themeToggle',
@@ -73,9 +59,7 @@ export const staticTitleBarContributions: TitleBarContribution[] = [
         kind: 'component',
         order: 30,
         category: 'theme',
-        component: ThemeToggleButton,
-        iconId: 'theme',
-        icon: getTitleBarIcon('theme')
+        iconId: 'theme'
     },
     {
         id: 'window.toggleAlwaysOnTop',
@@ -83,9 +67,7 @@ export const staticTitleBarContributions: TitleBarContribution[] = [
         kind: 'component',
         order: 35,
         category: 'window',
-        component: AlwaysOnTopButton,
-        iconId: 'pin',
-        icon: getTitleBarIcon('pin')
+        iconId: 'pin'
     },
     {
         id: 'window.dragRegion',
@@ -93,11 +75,21 @@ export const staticTitleBarContributions: TitleBarContribution[] = [
         kind: 'component',
         order: 40,
         category: 'window',
-        component: AppDragButton,
-        iconId: 'move',
-        icon: getTitleBarIcon('move')
+        iconId: 'move'
     }
 ];
+
+const staticComponentById = new Map<string, any>([
+    ['app.icon', AppIconButton],
+    ['app.title', AppTitleButton],
+    ['app.zoom', ZoomButton],
+    ['app.themeToggle', ThemeToggleButton],
+    ['window.toggleAlwaysOnTop', AlwaysOnTopButton],
+    ['window.dragRegion', AppDragButton]
+]);
+
+export const staticTitleBarContributions: TitleBarContribution[] =
+    staticTitleBarContributionDescriptors.map(normalizeTitleBarContribution);
 
 export const staticTitleBarContributionMap = new Map(
     staticTitleBarContributions.map((contribution) => [contribution.id, contribution])
@@ -105,20 +97,17 @@ export const staticTitleBarContributionMap = new Map(
 
 export function getTitleBarContribution(
     id: string,
-    menuService: MenuService
+    titleBarQuery: TitleBarQuery
 ): TitleBarContribution | undefined {
     const staticContribution = staticTitleBarContributionMap.get(id);
     if (staticContribution) return staticContribution;
 
-    const menuContribution =
-        menuService.getItem(MenuId.TitleBar, id) ?? getMenuContributionById(menuService, id);
-    if (!menuContribution) return undefined;
-
-    return menuContributionToTitleBarContribution(menuContribution);
+    const contribution = titleBarQuery.getContribution(id);
+    return contribution ? normalizeTitleBarContribution(contribution) : undefined;
 }
 
 export function getAvailableTitleBarContributions(
-    menuService: MenuService
+    titleBarQuery: TitleBarQuery
 ): TitleBarContribution[] {
     const byId = new Map<string, TitleBarContribution>();
 
@@ -126,63 +115,38 @@ export function getAvailableTitleBarContributions(
         byId.set(contribution.id, contribution);
     }
 
-    for (const contribution of menuService.getItems(MenuId.TitleBar)) {
+    for (const contribution of titleBarQuery.getAvailableContributions()) {
         if (byId.has(contribution.id)) continue;
-        byId.set(contribution.id, menuContributionToTitleBarContribution(contribution));
+        byId.set(contribution.id, normalizeTitleBarContribution(contribution));
     }
 
-    return Array.from(byId.values()).sort(
-        (left, right) => left.order - right.order || left.title.localeCompare(right.title)
-    );
+    return sortTitleBarContributions(byId.values());
 }
 
-export function getTitleBarCommandCandidates(menuService: MenuService): TitleBarContribution[] {
-    const byId = new Map<string, TitleBarContribution>();
-
-    for (const menuContribution of getMenuContributions(menuService)) {
-        if (staticTitleBarContributionMap.has(menuContribution.id)) continue;
-        if (byId.has(menuContribution.id)) continue;
-        byId.set(menuContribution.id, menuContributionToTitleBarContribution(menuContribution));
-    }
-
-    return Array.from(byId.values()).sort(
-        (left, right) => left.order - right.order || left.title.localeCompare(right.title)
-    );
+export function getTitleBarCommandCandidates(titleBarQuery: TitleBarQuery): TitleBarContribution[] {
+    return titleBarQuery
+        .getCommandCandidates()
+        .filter((contribution) => !staticTitleBarContributionMap.has(contribution.id))
+        .map(normalizeTitleBarContribution);
 }
 
-function menuContributionToTitleBarContribution(
-    contribution: MenuContribution
+function normalizeTitleBarContribution(
+    contribution: WorkbenchTitleBarContribution
 ): TitleBarContribution {
-    const iconId = getDefaultTitleBarIconId(contribution.id);
-
     return {
-        id: contribution.id,
-        title: contribution.title,
-        description: contribution.description,
-        kind: 'menu',
-        order: contribution.order ?? 0,
-        category: contribution.category === 'reader' ? 'application' : contribution.category,
-        iconId,
-        icon: getTitleBarIcon(iconId),
-        menuContribution: contribution,
-        destructive: contribution.id === 'window.close',
-        hideWhenDisabled: shouldHideWhenDisabled(contribution)
+        ...contribution,
+        component:
+            contribution.kind === 'component'
+                ? staticComponentById.get(contribution.id)
+                : undefined,
+        icon: getTitleBarIcon(contribution.iconId)
     };
 }
 
-function shouldHideWhenDisabled(contribution: MenuContribution): boolean {
-    return getCommandInvocationKey(contribution.invocation) === 'navigate.back';
-}
-
-function getMenuContributions(menuService: MenuService): MenuContribution[] {
-    return [MenuId.TitleBar, MenuId.CommandPalette, MenuId.Reader, MenuId.Settings].flatMap(
-        (menu) => menuService.getItems(menu)
+function sortTitleBarContributions(
+    contributions: Iterable<TitleBarContribution>
+): TitleBarContribution[] {
+    return Array.from(contributions).sort(
+        (left, right) => left.order - right.order || left.title.localeCompare(right.title)
     );
-}
-
-function getMenuContributionById(
-    menuService: MenuService,
-    id: string
-): MenuContribution | undefined {
-    return getMenuContributions(menuService).find((contribution) => contribution.id === id);
 }

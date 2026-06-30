@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+type UserSettingsModule = typeof import('./userSettings');
+
 const storeSet = vi.fn();
 const storeSave = vi.fn();
 const storeGet = vi.fn();
+let userSettingsModule: UserSettingsModule;
 
 vi.mock('@tauri-apps/plugin-store', () => ({
     LazyStore: vi.fn(function LazyStore() {
@@ -23,7 +26,7 @@ vi.mock('$lib/apis/platform', () => ({
 }));
 
 describe('user settings store', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
         vi.resetModules();
         vi.useRealTimers();
         storeGet.mockResolvedValue(null);
@@ -32,13 +35,13 @@ describe('user settings store', () => {
         storeGet.mockClear();
         storeSet.mockClear();
         storeSave.mockClear();
+        userSettingsModule = await import('./userSettings');
     });
 
     it('awaits pending debounced saves when saving manually', async () => {
         vi.useFakeTimers();
-        const { loadUserSettings, saveUserSettingsManually, USER_SETTINGS_KEY_STR } = await import(
-            './userSettings'
-        );
+        const { loadUserSettings, saveUserSettingsManually, USER_SETTINGS_KEY_STR } =
+            userSettingsModule;
         const settings = await loadUserSettings();
 
         settings.update((value) => ({
@@ -67,7 +70,7 @@ describe('user settings store', () => {
 
     it('propagates manual save failures', async () => {
         vi.useFakeTimers();
-        const { loadUserSettings, saveUserSettingsManually } = await import('./userSettings');
+        const { loadUserSettings, saveUserSettingsManually } = userSettingsModule;
         const settings = await loadUserSettings();
         storeSave.mockRejectedValueOnce(new Error('save failed'));
 

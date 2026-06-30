@@ -1,18 +1,14 @@
 <script lang="ts">
     import * as Command from '$ui/command';
     import { Check } from 'lucide-svelte';
-    import { MENU_SERVICE, MenuId, type MenuContribution } from '$lib/menus';
-    import { CONTEXT_KEY_SERVICE } from '$lib/context-keys';
-    import { keybindingManager } from '$lib/keybindings/keybindingManager';
-    import { KeybindingUtils } from '$lib/keybindings/keybindingListener';
+    import { WORKBENCH, type CommandPaletteItem } from '$lib/interaction/workbench';
     import { inject } from '$lib/utils/context';
     import { ScrollArea } from '$components/ui/scroll-area';
     import { toast } from 'svelte-sonner';
     import { APP_STATE, setAppCommandPaletteOpen } from '$lib/stores/appState';
     import { createDeferredInvalidation } from '$lib/utils/deferredInvalidation';
 
-    const menuService = inject(MENU_SERVICE);
-    const contextKeys = inject(CONTEXT_KEY_SERVICE);
+    const workbench = inject(WORKBENCH);
     const appState = inject(APP_STATE);
 
     let value = $state('');
@@ -23,11 +19,11 @@
 
     const commands = $derived.by(() => {
         version;
-        return menuService.getVisibleItems(MenuId.CommandPalette);
+        return workbench.commandPaletteQuery.getItems();
     });
 
     const groupedCommands = $derived.by(() => {
-        const groups = new Map<MenuContribution['category'], MenuContribution[]>();
+        const groups = new Map<CommandPaletteItem['category'], CommandPaletteItem[]>();
 
         for (const command of commands) {
             const group = groups.get(command.category) ?? [];
@@ -39,17 +35,12 @@
     });
 
     $effect(() => {
-        const contextDisposable = contextKeys.onDidChange((snapshot) => {
-            snapshot;
-            invalidate.schedule();
-        });
-        const menuDisposable = menuService.onDidChange(() => {
+        const queryDisposable = workbench.commandPaletteQuery.onDidChange(() => {
             invalidate.schedule();
         });
 
         return () => {
-            contextDisposable();
-            menuDisposable.dispose();
+            queryDisposable.dispose();
             invalidate.dispose();
         };
     });
@@ -62,13 +53,20 @@
         setAppCommandPaletteOpen(appState, open);
     }
 
-    async function execute(command: MenuContribution) {
-        if (!menuService.canExecute(command)) return;
+    async function execute(command: CommandPaletteItem) {
+        if (!command.enabled) return;
 
         try {
-            const executed = await menuService.execute(command);
+            const result = await workbench.executeMenuContributionDetailed(command.contribution);
+            const executed =
+                result.source === 'command' &&
+                (result.commandResult.status === 'completed' ||
+                    result.commandResult.status === 'intent_committed');
             if (executed && !command.keepOpen) {
                 setCommandPaletteOpen(false);
+            }
+            if (result.source === 'command' && result.commandResult.status === 'failed') {
+                throw result.commandResult.error;
             }
         } catch (error) {
             console.error(`Failed to execute menu contribution ${command.id}:`, error);
@@ -78,14 +76,8 @@
         }
     }
 
-    function shortcutFor(command: MenuContribution): string {
-        const keybinding = keybindingManager.getKeybindingsForInvocation(command.invocation)[0];
-        if (!keybinding) return command.defaultShortcut ?? '';
-        return KeybindingUtils.combinationToString(keybinding.combination);
-    }
-
-    function categoryLabel(category: MenuContribution['category']) {
-        const labels: Record<MenuContribution['category'], string> = {
+    function categoryLabel(category: CommandPaletteItem['category']) {
+        const labels: Partial<Record<CommandPaletteItem['category'], string>> = {
             application: '应用',
             navigation: '导航',
             reader: '阅读',
@@ -94,7 +86,7 @@
             zoom: '缩放'
         };
 
-        return labels[category];
+        return labels[category] ?? category;
     }
 </script>
 
@@ -115,34 +107,30 @@
                 <Command.Group heading={categoryLabel(category)}>
                     {#each categoryCommands as command (command.id)}
                         <Command.Item
-                            value={[
-                                menuService.getDisplayTitle(command),
-                                menuService.getDisplayDescription(command),
-                                ...(command.keywords ?? [])
-                            ].join(' ')}
-                            disabled={!menuService.canExecute(command)}
+                            value={command.searchText}
+                            disabled={!command.enabled}
                             onclick={() => execute(command)}
                             onkeydown={(event) => {
                                 if (event.key === 'Enter') execute(command);
                             }}
                         >
-                            {#if command.toggled}
+                            {#if command.contribution.toggled}
                                 <Check
-                                    class="size-4 shrink-0 {menuService.isToggled(command)
+                                    class="size-4 shrink-0 {command.toggled
                                         ? 'opacity-100'
                                         : 'opacity-0'}"
                                 />
                             {/if}
                             <div class="flex min-w-0 flex-col">
-                                <span class="truncate">{menuService.getDisplayTitle(command)}</span>
-                                {#if menuService.getDisplayDescription(command)}
+                                <span class="truncate">{command.title}</span>
+                                {#if command.description}
                                     <span class="text-muted-foreground truncate text-xs">
-                                        {menuService.getDisplayDescription(command)}
+                                        {command.description}
                                     </span>
                                 {/if}
                             </div>
-                            {#if shortcutFor(command)}
-                                <Command.Shortcut>{shortcutFor(command)}</Command.Shortcut>
+                            {#if command.shortcut}
+                                <Command.Shortcut>{command.shortcut}</Command.Shortcut>
                             {/if}
                         </Command.Item>
                     {/each}

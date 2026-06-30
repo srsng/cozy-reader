@@ -7,7 +7,7 @@ import {
     DEFAULT_SETTINGS,
     mergeUserSettingsWithDefaults,
     type UserSettings
-} from '$lib/settings';
+} from '$lib/settings/user-settings';
 import { InjectionToken } from '$lib/utils/context';
 
 export const USER_SETTINGS_KEY_STR = 'user-settings';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContextKey } from '$lib/context-keys';
+import { ContextKey } from '$lib/interaction/kernel/context';
 import type { PlatformInfo } from './types';
 import { getThemeEffectAvailability } from './contextProviders';
 import { createPlatformInfoContextSnapshot } from './contextKeys';

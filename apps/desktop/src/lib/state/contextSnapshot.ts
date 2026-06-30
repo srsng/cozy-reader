@@ -1,5 +1,9 @@
-import { ContextKey, type ContextKeyProjection, type ContextKeySnapshot } from '$lib/context-keys';
-import type { ContextKeyService } from '$lib/context-keys';
+import {
+    ContextKey,
+    type ContextKeyProjection,
+    type ContextKeySnapshot,
+    type ContextKeyService
+} from '$lib/interaction/kernel/context';
 import { createPlatformInfoContextSnapshot } from '$lib/platform/contextKeys';
 import type { UserSettings } from '$lib/settings';
 import type { Disposable } from '$lib/utils/disposable';

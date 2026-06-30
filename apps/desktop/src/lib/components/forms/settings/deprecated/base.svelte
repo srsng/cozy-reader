@@ -11,12 +11,12 @@
     import { Separator } from '$ui/separator';
     import { DEFAULT_OPACITY } from '$lib/settings/background';
     import SliderWithControls from '$lib/components/common/slider-with-controls.svelte';
-    import { COMMAND_SERVICE } from '$lib/commands';
+    import { WORKBENCH } from '$lib/interaction/workbench';
 </script>
 
 <script lang="ts">
     const currentSettings = inject(USER_SETTINGS);
-    const commandService = inject(COMMAND_SERVICE);
+    const workbench = inject(WORKBENCH);
 </script>
 
 <Card.Root>
@@ -84,8 +84,8 @@
             <Switch
                 checked={$currentSettings.base.alwaysOnTop}
                 onCheckedChange={() => {
-                    void commandService.execute('window.toggleAlwaysOnTop').catch((error) => {
-                        console.error('Failed to toggle always-on-top:', error);
+                    void workbench.executeCommandDetailed({
+                        commandId: 'window.toggleAlwaysOnTop'
                     });
                 }}
             />

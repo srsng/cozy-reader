@@ -106,8 +106,8 @@ export { sidebarStore } from './stores/sidebarStore';
 export type { SidebarTab } from './stores/sidebarStore';
 export { parallelViewStore } from './stores/parallelViewStore';
 
-// 子应用命令
-export * from './commands';
+// Reader 交互
+export * from './interaction';
 
 // 转换工具
 export {

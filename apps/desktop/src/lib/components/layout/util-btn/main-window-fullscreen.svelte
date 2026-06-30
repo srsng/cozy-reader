@@ -3,7 +3,7 @@
     import { Button, type ButtonVariant } from '$ui/button';
     import { scale } from 'svelte/transition';
     import { inject } from '$lib/utils/context';
-    import { MENU_SERVICE } from '$lib/menus';
+    import { WORKBENCH } from '$lib/interaction/workbench';
     import { createTitleBarAction } from './titlebarAction.svelte';
 </script>
 
@@ -30,8 +30,8 @@
         onClick?: (() => void) | undefined;
     } = $props();
 
-    const menuService = inject(MENU_SERVICE);
-    const action = createTitleBarAction(menuService, commandId, '全屏');
+    const workbench = inject(WORKBENCH);
+    const action = createTitleBarAction(workbench, commandId, '全屏');
     const title = $derived(titleProp ?? action.title);
     const buttonDisabled = $derived(disabled || (!onClick && action.disabled));
 </script>

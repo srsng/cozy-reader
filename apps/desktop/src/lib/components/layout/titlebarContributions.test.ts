@@ -12,19 +12,19 @@ vi.mock('./util-btn/theme-toggle.svelte', () => ({ default: {} }));
 vi.mock('./util-btn/zoom-popover.svelte', () => ({ default: {} }));
 vi.mock('./util-btn/main-window-alway-on-top.svelte', () => ({ default: {} }));
 
-import { registerDefaultActions } from '$lib/actions/defaultActions';
-import { createAppCommandHarness } from '$lib/testing';
+import { createAppCommandHarness, registerTestContributions } from '$lib/testing';
+import {
+    getAvailableTitleBarContributions,
+    getTitleBarContribution
+} from './titlebarContributions';
+import { createTitleBarQuery } from '$lib/interaction/workbench/queries/titleBarQuery';
 
 function createServices() {
     const harness = createAppCommandHarness({
         registerCommandExecutor: false
     });
 
-    const defaultActionsDisposable = registerDefaultActions({
-        commandService: harness.commandService,
-        menuService: harness.menuService,
-        keybindingManager: harness.keybindingManager
-    });
+    const defaultActionsDisposable = registerTestContributions(harness);
 
     return {
         ...harness,
@@ -33,11 +33,11 @@ function createServices() {
 }
 
 describe('titlebar contributions', () => {
-    it('exposes always-on-top as a static component contribution', async () => {
+    it('exposes always-on-top as a static component contribution', () => {
         const { menuService, defaultActionsDisposable } = createServices();
-        const { getTitleBarContribution } = await import('./titlebarContributions');
+        const titleBarQuery = createTitleBarQuery(menuService);
 
-        const contribution = getTitleBarContribution('window.toggleAlwaysOnTop', menuService);
+        const contribution = getTitleBarContribution('window.toggleAlwaysOnTop', titleBarQuery);
 
         expect(contribution?.kind).toBe('component');
         expect(contribution?.component).toBeDefined();
@@ -45,11 +45,11 @@ describe('titlebar contributions', () => {
         defaultActionsDisposable.dispose();
     });
 
-    it('does not duplicate always-on-top in available menu contributions', async () => {
+    it('does not duplicate always-on-top in available menu contributions', () => {
         const { menuService, defaultActionsDisposable } = createServices();
-        const { getAvailableTitleBarContributions } = await import('./titlebarContributions');
+        const titleBarQuery = createTitleBarQuery(menuService);
 
-        const contributions = getAvailableTitleBarContributions(menuService);
+        const contributions = getAvailableTitleBarContributions(titleBarQuery);
 
         expect(contributions.filter((item) => item.id === 'window.toggleAlwaysOnTop')).toHaveLength(
             1

@@ -14,7 +14,6 @@ import type { ReaderSettings } from '$lib/reader/settings';
 import type { Writable } from 'svelte/store';
 import { createInitialAppStateSnapshot } from '$lib/state/app-state';
 import { initAppState } from '$lib/stores/appState';
-import { createAppServices } from '$lib/commands';
 // import { loadFastLinks } from "$lib/stores/Links.js";
 // import { Tauri } from "$lib/backend/tauri.js";
 
@@ -58,8 +57,6 @@ export async function load({ params }) {
     // 	 fastLinks: await loadFastLinks()
     // };
 
-    const appServices = createAppServices({ appState, userSettings });
-    
     // // Awaited and will block initial render, but it is necessary in order to respect the user
     // // settings on telemetry.
     // const posthog = new PostHogWrapper();
@@ -96,7 +93,6 @@ export async function load({ params }) {
         tauri,
         // appData,
         appState,
-        appServices,
         userSettings,
         readerSettings,
         metaData

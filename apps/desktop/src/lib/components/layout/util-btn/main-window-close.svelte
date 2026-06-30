@@ -3,7 +3,7 @@
     import { Button, type ButtonVariant } from '$ui/button';
     import { cn } from '$lib/utils';
     import { inject } from '$lib/utils/context';
-    import { MENU_SERVICE } from '$lib/menus';
+    import { WORKBENCH } from '$lib/interaction/workbench';
     import { createTitleBarAction } from './titlebarAction.svelte';
 </script>
 
@@ -30,8 +30,8 @@
         onClick?: (() => void) | undefined;
     } = $props();
 
-    const menuService = inject(MENU_SERVICE);
-    const action = createTitleBarAction(menuService, commandId, '关闭');
+    const workbench = inject(WORKBENCH);
+    const action = createTitleBarAction(workbench, commandId, '关闭');
     const title = $derived(titleProp ?? action.title);
     const buttonDisabled = $derived(disabled || (!onClick && action.disabled));
 </script>

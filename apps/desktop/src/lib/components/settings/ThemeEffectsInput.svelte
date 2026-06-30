@@ -2,7 +2,7 @@
     import { toast } from 'svelte-sonner';
     import { Button } from '$ui/button';
     import type { AppThemeEffects } from '$lib/settings/Theme';
-    import { COMMAND_SERVICE } from '$lib/commands';
+    import { WORKBENCH } from '$lib/interaction/workbench';
     import { APP_STATE } from '$lib/stores/appState';
     import { inject } from '$lib/utils/context';
 
@@ -14,7 +14,7 @@
         disabled?: boolean;
     } = $props();
 
-    const commandService = inject(COMMAND_SERVICE);
+    const workbench = inject(WORKBENCH);
     const appState = inject(APP_STATE);
 
     const effects: { value: AppThemeEffects; label: string }[] = [
@@ -26,7 +26,10 @@
 
     function canSelectEffect(effect: AppThemeEffects): boolean {
         $appState.theme.effectAvailability;
-        return !disabled && commandService.canExecute('theme.effects.set', effect);
+        return (
+            !disabled &&
+            workbench.inspectCommand({ commandId: 'theme.effects.set', args: [effect] }).ok
+        );
     }
 
     async function selectEffect(effect: AppThemeEffects) {
@@ -37,8 +40,11 @@
             return;
         }
 
-        const executed = await commandService.execute('theme.effects.set', effect);
-        if (!executed) {
+        const result = await workbench.executeCommandDetailed({
+            commandId: 'theme.effects.set',
+            args: [effect]
+        });
+        if (result.status !== 'completed' && result.status !== 'intent_committed') {
             toast.warning('窗口效果不可用', {
                 description: '当前平台或系统版本不支持该窗口效果'
             });

@@ -12,8 +12,12 @@
     import Label from '$components/ui/label/label.svelte';
     import { Button } from '$components/ui/button';
     import { readerCommandState } from '$lib/reader/stores/readerCommandState';
-    import { COMMAND_ROUTER } from '$lib/commands';
-    import { executeReaderCommand, ReaderCommandId } from '$lib/reader/commands';
+    import { WORKBENCH } from '$lib/interaction/workbench';
+    import {
+        executeReaderCommandDetailed,
+        isCommandExecutionCommitted,
+        ReaderCommandId
+    } from '$lib/reader/interaction';
     import { inject } from '$lib/utils/context';
 
     interface Props {
@@ -25,7 +29,7 @@
     type SettingsPanelType = 'Font' | 'Layout' | 'Color' | 'Control' | 'Language' | 'Custom';
     let activePanel = $state<SettingsPanelType>('Font');
     let open = $state(readerCommandState.isSettingsOpen(bookKey));
-    const commandRouter = inject(COMMAND_ROUTER);
+    const workbench = inject(WORKBENCH);
 
     $effect(() => {
         const unsubscribe = readerCommandState.subscribe(() => {
@@ -49,10 +53,10 @@
     });
 
     async function closeWithCommand() {
-        const executed = await executeReaderCommand(commandRouter, ReaderCommandId.SettingsClose, {
+        const result = await executeReaderCommandDetailed(workbench, ReaderCommandId.SettingsClose, {
             bookKey
         });
-        if (!executed) return;
+        if (!isCommandExecutionCommitted(result)) return;
 
         open = false;
         readerStore.setHoveredBookKey(null);

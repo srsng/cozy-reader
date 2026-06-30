@@ -1,7 +1,7 @@
 <script lang="ts" module>
     import { Minus } from 'lucide-svelte';
     import { Button, type ButtonVariant } from '$ui/button';
-    import { MENU_SERVICE } from '$lib/menus';
+    import { WORKBENCH } from '$lib/interaction/workbench';
     import { inject } from '$lib/utils/context';
     import { createTitleBarAction } from './titlebarAction.svelte';
 
@@ -31,8 +31,8 @@
         ...others
     }: Props = $props();
 
-    const menuService = inject(MENU_SERVICE);
-    const action = createTitleBarAction(menuService, commandId, '最小化');
+    const workbench = inject(WORKBENCH);
+    const action = createTitleBarAction(workbench, commandId, '最小化');
     const title = $derived(titleProp ?? action.title);
     const buttonDisabled = $derived(disabled || (!onClick && action.disabled));
 </script>

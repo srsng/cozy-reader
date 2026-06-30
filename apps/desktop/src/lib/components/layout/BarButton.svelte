@@ -2,16 +2,16 @@
     import type { TitleBarItemConfig } from '$lib/settings/Layout';
     import { cn } from '$lib/utils';
     import { Button } from '$ui/button';
-    import { MENU_SERVICE } from '$lib/menus';
+    import { WORKBENCH } from '$lib/interaction/workbench';
     import { inject } from '$lib/utils/context';
-    import { getTitleBarContribution } from './titlebarContributions';
     import { getTitleBarIcon } from './titlebarIcons';
+    import { getTitleBarContribution } from './titlebarContributions';
     import { titleBarButtonClass, titleBarTextButtonClass } from './titlebarLayout';
     import { createDeferredInvalidation } from '$lib/utils/deferredInvalidation';
 </script>
 
 <script lang="ts">
-    const menuService = inject(MENU_SERVICE);
+    const workbench = inject(WORKBENCH);
 
     const {
         appTitle,
@@ -45,7 +45,7 @@
         menuChangeVersion += 1;
     });
     $effect(() => {
-        const disposable = menuService.onDidChange(() => {
+        const disposable = workbench.titleBarQuery.onDidChange(() => {
             invalidate.schedule();
         });
 
@@ -57,21 +57,19 @@
 
     const contribution = $derived.by(() => {
         menuChangeVersion;
-        return getTitleBarContribution(config.contributionId, menuService);
+        return getTitleBarContribution(config.contributionId, workbench.titleBarQuery);
     });
 
-    const menuContribution = $derived(contribution?.menuContribution);
+    const menu = $derived(contribution?.menu);
     const title = $derived.by(() => {
         menuChangeVersion;
         if (config.titleOverride?.trim()) return config.titleOverride.trim();
-        if (!menuContribution) return contribution?.title ?? config.contributionId;
-        return menuService.getDisplayTitle(menuContribution);
+        if (!menu) return contribution?.title ?? config.contributionId;
+        return menu.title;
     });
     const disabled = $derived.by(() => {
         menuChangeVersion;
-        return (
-            btnDisabled || (menuContribution ? !menuService.canExecute(menuContribution) : false)
-        );
+        return btnDisabled || (menu ? !menu.enabled : false);
     });
     const isPreview = $derived(mode === 'preview');
     const hidden = $derived(!isPreview && Boolean(contribution?.hideWhenDisabled && disabled));
@@ -90,8 +88,14 @@
     );
 
     async function execute() {
-        if (!menuContribution || disabled) return;
-        await menuService.execute(menuContribution);
+        if (!menu || disabled) return;
+        const result = await workbench.executeMenuContributionDetailed(menu.contribution);
+        if (result.source === 'command' && result.commandResult.status === 'failed') {
+            console.error(
+                `Failed to execute titlebar contribution ${menu.contribution.id}:`,
+                result.commandResult.error
+            );
+        }
     }
 
     function select() {

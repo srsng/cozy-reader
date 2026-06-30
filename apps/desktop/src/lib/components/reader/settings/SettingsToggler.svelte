@@ -1,8 +1,12 @@
 <script lang="ts">
     import { Button } from '$lib/components/ui/button';
     import { Type } from 'lucide-svelte';
-    import { COMMAND_ROUTER } from '$lib/commands';
-    import { executeReaderCommand, ReaderCommandId } from '$lib/reader/commands';
+    import { WORKBENCH } from '$lib/interaction/workbench';
+    import {
+        executeReaderCommandDetailed,
+        isCommandExecutionCommitted,
+        ReaderCommandId
+    } from '$lib/reader/interaction';
     import { readerCommandState } from '$lib/reader/stores/readerCommandState';
     import { inject } from '$lib/utils/context';
 
@@ -13,7 +17,7 @@
     }
 
     let { bookKey, open = $bindable(false), onOpenChange }: Props = $props();
-    const commandRouter = inject(COMMAND_ROUTER);
+    const workbench = inject(WORKBENCH);
 
     $effect(() => {
         const unsubscribe = readerCommandState.subscribe(() => {
@@ -29,12 +33,12 @@
 
     const handleToggleSettings = async () => {
         const currentOpen = readerCommandState.isSettingsOpen(bookKey);
-        const executed = await executeReaderCommand(
-            commandRouter,
+        const result = await executeReaderCommandDetailed(
+            workbench,
             currentOpen ? ReaderCommandId.SettingsClose : ReaderCommandId.SettingsOpen,
             { bookKey }
         );
-        if (!executed) return;
+        if (!isCommandExecutionCommitted(result)) return;
     };
 </script>
 

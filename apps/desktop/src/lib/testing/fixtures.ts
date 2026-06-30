@@ -1,11 +1,12 @@
 import { vi } from 'vitest';
 import { writable, type Writable } from 'svelte/store';
-import { CommandRouter } from '$lib/commands/commandRouter';
-import { CommandService } from '$lib/commands/commandService';
-import type { CommandContext } from '$lib/commands/types';
-import { ContextKey, ContextKeyService, type ContextKeySnapshot } from '$lib/context-keys';
-import { KeybindingManager } from '$lib/keybindings/keybindingManager';
-import { MenuService } from '$lib/menus';
+import { CommandRouter, CommandService } from '$lib/interaction/kernel/commands';
+import type { CommandContext } from '$lib/interaction/contributions';
+import { createDefaultAppContributions } from '$lib/interaction/contributions';
+import type { InteractionBuilder, InteractionContribution } from '$lib/interaction/contributions';
+import { ContextKey, ContextKeyService, type ContextKeySnapshot } from '$lib/interaction/kernel/context';
+import { KeybindingManager } from '$lib/interaction/kernel/keybindings';
+import { MenuService } from '$lib/interaction/kernel/menus';
 import type { UserSettings } from '$lib/settings/user-settings';
 import { createDefaultAppState, type AppState } from '$lib/state/app-state';
 import {
@@ -18,6 +19,7 @@ import {
 } from '$lib/stores/appState';
 import { registerAppContextProjection } from '$lib/state/contextSnapshot';
 import { LogLevel } from '$lib/types';
+import { DisposableStore, type Disposable } from '$lib/utils/disposable';
 
 export type DeepPartial<T> = {
     [Key in keyof T]?: T[Key] extends object ? DeepPartial<T[Key]> : T[Key];
@@ -157,6 +159,48 @@ export function createAppCommandHarness(options: AppCommandHarnessOptions = {}) 
         menuService,
         userSettings
     };
+}
+
+export function registerTestContributions(
+    harness: Pick<
+        ReturnType<typeof createAppCommandHarness>,
+        'commandService' | 'keybindingManager' | 'menuService'
+    >,
+    contributions: readonly InteractionContribution[] = createDefaultAppContributions()
+): Disposable {
+    const disposables = new DisposableStore();
+    const builder: InteractionBuilder = {
+        addCommands(scope, commands) {
+            expectDefaultScope(scope);
+            disposables.add(harness.commandService.registerAll(commands as any));
+        },
+        addMenus(items) {
+            disposables.add(harness.menuService.registerAll(items));
+        },
+        addKeybindings(items) {
+            disposables.add(harness.keybindingManager.registerKeybindings(Array.from(items)));
+        },
+        addContextProjection() {
+            throw new Error('Test contribution harness does not register context projections');
+        }
+    };
+
+    try {
+        contributions.forEach((contribution) => {
+            const disposable = contribution.register(builder);
+            if (disposable) disposables.add(disposable);
+        });
+        return disposables;
+    } catch (error) {
+        disposables.dispose();
+        throw error;
+    }
+}
+
+function expectDefaultScope(scope: string): void {
+    if (scope !== 'app') {
+        throw new Error(`Unexpected test contribution command scope: ${scope}`);
+    }
 }
 
 export function getStoreValue<T>(store: Writable<T>): T {

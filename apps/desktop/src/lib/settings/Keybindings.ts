@@ -1,4 +1,4 @@
-import type { KeybindingSettings } from '$lib/keybindings/types';
+import type { KeybindingSettings } from '$lib/interaction/kernel/keybindings';
 
 export type { KeybindingSettings };
 

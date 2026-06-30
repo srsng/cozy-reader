@@ -19,9 +19,11 @@
     import BackgroundAction from '$lib/components/action/background-action.svelte';
 
     // services
-    import { COMMAND_ROUTER, COMMAND_SERVICE, createAppServices } from '$lib/commands';
-    import { CONTEXT_KEY_SERVICE } from '$lib/context-keys';
-    import { MENU_SERVICE } from '$lib/menus';
+    import { WORKBENCH } from '$lib/interaction/workbench';
+    import {
+        createAppServices,
+        WORKBENCH_RUNTIME
+    } from '$lib/interaction/workbench/runtime/appServices';
 
     // tool components
     import AppStateRuntime from '$lib/components/runtime/AppStateRuntime.svelte';
@@ -39,17 +41,15 @@
 
     const { data, children }: { data: LayoutData; children: Snippet } = $props();
 
-    const { appState, userSettings, readerSettings, appServices } = data;
+    const { appState, userSettings, readerSettings } = data;
+    const appServices = createAppServices({ appState, userSettings });
 
     provide(APP_STATE, appState);
     provide(USER_SETTINGS, userSettings);
     provide(READER_SETTINGS, readerSettings);
 
-    provide(CONTEXT_KEY_SERVICE, appServices.contextKeys);
-    provide(COMMAND_SERVICE, appServices.commandService);
-    provide(COMMAND_ROUTER, appServices.commandRouter);
-    provide(MENU_SERVICE, appServices.menuService);
-
+    provide(WORKBENCH, appServices.facade);
+    provide(WORKBENCH_RUNTIME, appServices.runtime);
 
     onDestroy(() => {
         appServices.dispose();

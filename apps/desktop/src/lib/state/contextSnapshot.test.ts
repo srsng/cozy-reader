@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { writable } from 'svelte/store';
-import { ContextKey, ContextKeyService } from '$lib/context-keys';
+import { ContextKey, ContextKeyService } from '$lib/interaction/kernel/context';
 import { createTestSettings } from '$lib/testing';
 import { createDefaultAppState, type AppState } from './app-state';
 import { createRouteContextProjection, registerAppContextProjection } from './contextSnapshot';

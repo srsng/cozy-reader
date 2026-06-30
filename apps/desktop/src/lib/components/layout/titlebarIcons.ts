@@ -1,5 +1,5 @@
 import AppIcon from '$lib/components/common/app-icon.svelte';
-import type { TitleBarIconId } from '$lib/settings/Layout';
+import { getDefaultTitleBarIconId, type TitleBarIconId } from '$lib/settings/Layout';
 import {
     ArrowLeft,
     ChevronLeft,
@@ -49,28 +49,9 @@ export const titleBarIconMap = new Map(
     titleBarIconDefinitions.map((definition) => [definition.id, definition])
 );
 
-export const titleBarContributionDefaultIconIds = new Map<string, TitleBarIconId>([
-    ['app.icon', 'app'],
-    ['app.zoom', 'zoom'],
-    ['app.themeToggle', 'theme'],
-    ['window.dragRegion', 'move'],
-    ['navigate.home', 'home'],
-    ['navigate.back', 'arrow-left'],
-    ['navigate.settings', 'settings'],
-    ['navigate.backgroundSettings', 'wallpaper'],
-    ['window.refresh', 'refresh'],
-    ['window.toggleAlwaysOnTop', 'pin'],
-    ['window.toggleFullscreen', 'fullscreen'],
-    ['window.minimize', 'min'],
-    ['window.maximize', 'max'],
-    ['window.close', 'close']
-]);
-
 export function getTitleBarIcon(iconId: TitleBarIconId | undefined): any {
     if (!iconId) return undefined;
     return titleBarIconMap.get(iconId)?.component;
 }
 
-export function getDefaultTitleBarIconId(contributionId: string): TitleBarIconId | undefined {
-    return titleBarContributionDefaultIconIds.get(contributionId);
-}
+export { getDefaultTitleBarIconId };

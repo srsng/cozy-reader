@@ -20,7 +20,7 @@
     import ThemeEffectsInput from './ThemeEffectsInput.svelte';
     import ZoomInput from './ZoomInput.svelte';
     import type { Writable } from 'svelte/store';
-    import { COMMAND_SERVICE } from '$lib/commands';
+    import { WORKBENCH } from '$lib/interaction/workbench';
     import { inject } from '$lib/utils/context';
 
     let {
@@ -37,7 +37,7 @@
         highlighted?: boolean;
     } = $props();
 
-    const commandService = inject(COMMAND_SERVICE);
+    const workbench = inject(WORKBENCH);
     const isDisabled = $derived(searchMode && entry.disabled);
     const currentValue = $derived.by(() => {
         if (entry.id === 'theme.mode') return getCurrentThemeMode();
@@ -68,9 +68,17 @@
                 return;
             }
 
-            void commandService.execute('window.setAlwaysOnTop', normalizedValue).catch((error) => {
-                console.error('Failed to update always-on-top setting:', error);
-            });
+            void workbench
+                .executeCommandDetailed({
+                    commandId: 'window.setAlwaysOnTop',
+                    args: [normalizedValue]
+                })
+                .then((result) => {
+                    if (result.status === 'failed') throw result.error;
+                })
+                .catch((error) => {
+                    console.error('Failed to update always-on-top setting:', error);
+                });
             return;
         }
 

@@ -1,4 +1,4 @@
-import { retainDialogOpen } from '$lib/context-keys/modalContext';
+import { retainDialogOpen } from '$lib/state/modalContext';
 import { APP_STATE } from '$lib/stores/appState';
 import { injectOptional } from '$lib/utils/context';
 import type { AppState } from '$lib/state/app-state';

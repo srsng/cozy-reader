@@ -1,8 +1,7 @@
 <script lang="ts" module>
     import { afterNavigate } from '$app/navigation';
     import { page } from '$app/state';
-    import { CONTEXT_KEY_SERVICE } from '$lib/context-keys';
-    import { keybindingManager } from '$lib/keybindings/keybindingManager';
+    import { WORKBENCH_RUNTIME } from '$lib/interaction/workbench/runtime/appServices';
     import { createRouteContextProjection } from '$lib/state/contextSnapshot';
     import { APP_STATE, setAppTextInputFocus } from '$lib/stores/appState';
     import { inject } from '$lib/utils/context';
@@ -13,7 +12,8 @@
 
 <script lang="ts">
     const appState = inject(APP_STATE);
-    const contextKeys = inject(CONTEXT_KEY_SERVICE);
+    const workbenchRuntime = inject(WORKBENCH_RUNTIME);
+    const contextKeys = workbenchRuntime.contextKeys;
     let currentPath: string = page.url.pathname;
     let routeProjectionEmit: (() => void) | undefined;
     const routeProjection = contextKeys.registerProjection(
@@ -46,7 +46,8 @@
             nextTextInputFocus = focused;
             textInputFocusInvalidation.schedule();
         };
-        const textInputUpdater = keybindingManager.setTextInputFocusUpdater(scheduleTextInputFocus);
+        const textInputUpdater =
+            workbenchRuntime.keybindingManager.setTextInputFocusUpdater(scheduleTextInputFocus);
         const isTextInput = (target: EventTarget | null): boolean => {
             if (!(target instanceof HTMLElement)) return false;
             return Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));

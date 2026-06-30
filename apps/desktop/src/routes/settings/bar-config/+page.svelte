@@ -22,12 +22,12 @@
     } from '$lib/settings/Layout';
     import TitleBarPreview from '$lib/components/forms/bar/TitleBarPreview.svelte';
     import TitleBarSelectedItemPanel from '$lib/components/forms/bar/TitleBarSelectedItemPanel.svelte';
-    import { MENU_SERVICE } from '$lib/menus';
     import {
         getAvailableTitleBarContributions,
         getTitleBarCommandCandidates,
         type TitleBarContribution
     } from '$lib/components/layout/titlebarContributions';
+    import { WORKBENCH } from '$lib/interaction/workbench';
     import { inject } from '$lib/utils/context';
     import { createDeferredInvalidation } from '$lib/utils/deferredInvalidation';
     import { forceSaveUserSettings, USER_SETTINGS } from '$lib/stores/userSettings';
@@ -38,13 +38,13 @@
 
 <script lang="ts">
     const userSettings = inject(USER_SETTINGS);
-    const menuService = inject(MENU_SERVICE);
+    const workbench = inject(WORKBENCH);
 
     let menuChangeVersion = $state(0);
     const invalidate = createDeferredInvalidation(() => {
         menuChangeVersion += 1;
     });
-    const disposable = menuService.onDidChange(() => {
+    const disposable = workbench.titleBarQuery.onDidChange(() => {
         invalidate.schedule();
     });
 
@@ -55,11 +55,11 @@
 
     const contributions = $derived.by(() => {
         menuChangeVersion;
-        return getAvailableTitleBarContributions(menuService);
+        return getAvailableTitleBarContributions(workbench.titleBarQuery);
     });
     const commandCandidates = $derived.by(() => {
         menuChangeVersion;
-        return getTitleBarCommandCandidates(menuService);
+        return getTitleBarCommandCandidates(workbench.titleBarQuery);
     });
     const appliedConfig = $derived(
         completeTitleBarConfig($userSettings.layout.layoutConfigs.titlebar, contributions)
@@ -166,7 +166,8 @@
         if (category === 'window') return '窗口';
         if (category === 'zoom') return '缩放';
         if (category === 'theme') return '主题';
-        return '旧项';
+        if (category === 'legacy') return '旧项';
+        return category;
     }
 
     function cancelEditing() {
