@@ -3,7 +3,6 @@
     import { Button } from '$ui/button';
     import { goReaderHome } from '$lib/utils/route.svelte.js';
     import { Info, Check, X, Frown, Loader } from 'lucide-svelte';
-    // import { BookService, type Book, type DatabaseResult } from '$lib/database';
     // import type { Component } from 'svelte';
 
     import { page } from '$app/state';

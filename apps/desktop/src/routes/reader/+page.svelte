@@ -4,8 +4,7 @@
     import BookThumbnail from '$components/reader/common/BookThumbnail.svelte';
     import { Button } from '$ui/button';
     import { Plus, BookOpen, FileText, Upload } from 'lucide-svelte';
-    import type { Book } from '@cozy-reader/database';
-    import { BookFormatNames } from '$lib/database/book/book.js';
+    import { BookService, SUPPORTED_BOOK_FORMATS, type Book } from '@cozy-reader/database';
     import { toast } from 'svelte-sonner';
     import { slide, fade } from 'svelte/transition';
     import { goHome, goReadBook, goReaderBatchAddPaths } from '$lib/utils/route.svelte.js';
@@ -13,13 +12,13 @@
     import { USER_SETTINGS } from '$lib/stores/userSettings';
     import { inject } from '$lib/utils/context';
     import { formatDateWithLangCode } from '$lib/utils/date';
-    import { BookService } from '@cozy-reader/database';
     import { bookImportService } from '$lib/reader/services/BookImportService';
     import { open } from '@tauri-apps/plugin-dialog';
 </script>
 
 <script lang="ts">
     // const { data } = $props();
+    const supportedBookExtensions = [...SUPPORTED_BOOK_FORMATS];
     let books: Book[] = $state([]);
     const currentSettings = inject(USER_SETTINGS);
 
@@ -52,7 +51,7 @@
             filters: [
                 {
                     name: 'Support Book Files',
-                    extensions: BookFormatNames
+                    extensions: supportedBookExtensions
                 }
             ]
         });
@@ -133,7 +132,7 @@
     <View.Loading />
 {:then}
     <FileDrop
-        extensions={BookFormatNames}
+        extensions={supportedBookExtensions}
         handleFiles={handleDrop}
         {handleInvalidFiles}
         class="min-h-full w-full"

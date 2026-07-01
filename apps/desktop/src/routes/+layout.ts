@@ -1,7 +1,6 @@
 // Tauri doesn't have a Node.js server to do proper SSR
 // so we will use adapter-static to prerender the app (SSG)
 
-// import { getResources, initDatabase } from "$lib/database/database.js";
 // import { AppManager } from "$lib/stores/AppManager";
 import { Tauri } from '$lib/backend/tauri.js';
 import { databaseLogger } from '$lib/backend/databaseLogger.js';
