@@ -16,7 +16,7 @@
     import { page } from '$app/state';
 
     // background functions
-    import BackgroundAction from '$lib/components/action/background-action.svelte';
+    import BackgroundRuntime from '$lib/components/runtime/BackgroundRuntime.svelte';
 
     // services
     import { WORKBENCH } from '$lib/interaction/workbench';
@@ -31,7 +31,7 @@
     import ZoomRuntime from '$lib/components/runtime/ZoomRuntime.svelte';
     import WindowRuntime from '$lib/components/runtime/WindowRuntime.svelte';
     import KeybindingRuntime from '$lib/components/runtime/KeybindingRuntime.svelte';
-    import UIOpacityAction from '$lib/components/action/ui-opacity-action.svelte';
+    import UIOpacityRuntime from '$lib/components/runtime/UIOpacityRuntime.svelte';
     import CommandPalette from '$lib/components/commands/CommandPalette.svelte';
     import { Toaster } from '$ui/sonner';
 
@@ -69,14 +69,14 @@
 <ZoomRuntime />
 <WindowRuntime />
 <KeybindingRuntime />
-<UIOpacityAction />
+<UIOpacityRuntime />
 <CommandPalette />
 
 <div class="app-viewport">
     <div class="app-layout" role="application" in:tiltUp out:scale>
         <AppTitleBar className="header" />
         <main class="main-area">
-            <BackgroundAction />
+            <BackgroundRuntime />
             <ScrollArea class="main-area-content">
                 {@render children?.()}
             </ScrollArea>

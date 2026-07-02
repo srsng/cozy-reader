@@ -5,7 +5,7 @@
     const userSettings = inject(USER_SETTINGS);
 
     // 在:root上设置--ui-opacity变量，统一管理UI不透明度
-    // 类似BackgroundAction的模式，所有CSS变量在:root上管理
+    // 类似BackgroundRuntime的模式，所有CSS变量在:root上管理
     // @theme中的color-mix()函数会自动响应--ui-opacity的变化
     $effect(() => {
         document.documentElement.style.setProperty(
