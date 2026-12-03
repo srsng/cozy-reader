@@ -252,9 +252,9 @@ export function goSettings(tab: SettingsTab = 'base') {
     goRoute(RouteMap.settings, { state: { tab } });
 }
 
-export type BgSettingsTab = 'golbal' | 'overlay' | 'custom';
+export type BgSettingsTab = 'global' | 'overlay' | 'custom';
 
-export function goBgSettings(tab: BgSettingsTab = 'golbal') {
+export function goBgSettings(tab: BgSettingsTab = 'global') {
     goRoute(RouteMap.bg_settings, { state: { tab } });
 }
 

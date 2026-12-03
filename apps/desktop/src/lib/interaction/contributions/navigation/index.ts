@@ -9,7 +9,7 @@ import { defineInteractionContribution } from '../types';
 
 const noArgsSchema = z.tuple([]);
 const settingsTabSchema = z.enum(['base', 'theme', 'reader']);
-const backgroundSettingsTabSchema = z.enum(['golbal', 'overlay', 'custom']);
+const backgroundSettingsTabSchema = z.enum(['global', 'overlay', 'custom']);
 const settingsNavigationArgsSchema = z
     .union([
         z.tuple([]),
