@@ -1,5 +1,6 @@
 <script lang="ts" module>
     import { onMount } from 'svelte';
+    import { listen, type UnlistenFn } from '@tauri-apps/api/event';
     import { Window } from '@tauri-apps/api/window';
     import {
         restoreStateCurrent,
@@ -11,7 +12,9 @@
         setAppWindowDevtoolsAvailable,
         setAppWindowFullscreen
     } from '$lib/stores/appState';
-    import { USER_SETTINGS } from '$lib/stores/userSettings';
+    import { USER_SETTINGS, saveUserSettingsManually } from '$lib/stores/userSettings';
+    import { READER_SETTINGS, saveReaderSettingsManually } from '$lib/reader/stores/readerSettings';
+    import { flushSettingsBeforeClose } from '$lib/utils/persistence';
     import { inject } from '$lib/utils/context';
     import { devtoolsAvailable } from '$lib/apis/devtools';
 
@@ -26,6 +29,7 @@
 
 <script lang="ts">
     const userSettings = inject(USER_SETTINGS);
+    const readerSettings = inject(READER_SETTINGS);
     const appState = inject(APP_STATE);
     const appWindow = new Window('main');
 
@@ -36,7 +40,7 @@
 
     onMount(() => {
         let disposed = false;
-        let unlistenCloseRequested: (() => void) | undefined;
+        let unlistenCloseRequested: UnlistenFn | undefined;
 
         void restoreAppWindowState();
         void appWindow.setAlwaysOnTop($userSettings.base.alwaysOnTop);
@@ -51,22 +55,76 @@
         syncFullscreenContext();
         document.addEventListener('fullscreenchange', syncFullscreenContext);
 
-        appWindow
-            .listen('close-requested', async () => {
-                await saveAppWindowState();
-                await appWindow.close();
-            })
-            .then((unlisten) => {
-                if (disposed) {
-                    unlisten();
-                    return;
-                }
+        // 事件名必须是完整的 'tauri://close-requested'（TauriEvent 常量值）：
+        // Rust 侧按事件名精确匹配，旧的裸名 'close-requested' 监听器永远收不到
+        // 事件，也不会触发 prevent_close。注册该监听后，Rust 在关闭前
+        // prevent_close 挂起原生关闭，等 JS 处理完再显式 close() 真正关窗；
+        // 那时监听器已卸载，Rust 直接放行，不会死循环。
+        // 不用 onCloseRequested() 包装：它结束后调 destroy()，而本应用
+        // capabilities 只授权了 core:window:allow-close，没有 allow-destroy。
+        // 按钮命令 appWindow.close() 与系统关闭按钮走同一条 close-requested
+        // 路径，flush 挂在这里即可覆盖两条路径。
+        let closing = false;
 
-                unlistenCloseRequested = unlisten;
+        async function handleCloseRequested() {
+            // 重入保护：close() 会再次派发 close-requested，卸载监听是异步的，
+            // 若第二次事件先到达，直接放行避免递归 flush。
+            if (closing) return;
+            closing = true;
+            try {
+                // 关窗优先于数据完整性：settings flush 与窗口状态保存并列执行，
+                // 任一失败或超时（默认每个 3s）只记录日志，不阻塞关窗。
+                await flushSettingsBeforeClose([
+                    {
+                        name: 'userSettings',
+                        flush: () => saveUserSettingsManually(userSettings)
+                    },
+                    {
+                        name: 'readerSettings',
+                        flush: () => saveReaderSettingsManually(readerSettings)
+                    },
+                    { name: 'windowState', flush: () => saveAppWindowState() }
+                ]);
+            } finally {
+                // 先等卸载完成再 close：unlisten 的 IPC 先于 close 的 IPC 到达
+                // Rust，处理 close 时已无 JS 监听器，不再 prevent_close，本次
+                // close 直接完成真正关窗，不会递归触发本 handler。
+                const unlisten = unlistenCloseRequested;
+                unlistenCloseRequested = undefined;
+                try {
+                    await unlisten?.();
+                } catch (error) {
+                    console.error('Failed to unlisten window close listener:', error);
+                }
+                try {
+                    await appWindow.close();
+                } catch (error) {
+                    // close 失败时恢复监听，避免后续关闭请求无人处理。
+                    console.error('Failed to close window:', error);
+                    closing = false;
+                    registerCloseListener();
+                }
+            }
+        }
+
+        function registerCloseListener() {
+            listen('tauri://close-requested', () => handleCloseRequested(), {
+                target: { kind: 'Window', label: 'main' }
             })
-            .catch((error) => {
-                console.error('Failed to register window close listener:', error);
-            });
+                .then((unlisten) => {
+                    if (disposed) {
+                        unlisten();
+                        return;
+                    }
+
+                    unlistenCloseRequested = unlisten;
+                })
+                .catch((error) => {
+                    console.error('Failed to register window close listener:', error);
+                });
+        }
+
+        registerCloseListener();
 
         return () => {
             disposed = true;
