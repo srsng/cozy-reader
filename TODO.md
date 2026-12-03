@@ -4,7 +4,7 @@
 
 ### eazy
 
-- [ ] 修改背景图片设置的“重选背景图”功能位置
+- [x] 修改背景图片设置的“重选背景图”功能位置（已移至背景页图片列表行操作区 images.svelte，任意非 internal 图可重选，不再要求激活态；custom.svelte 原按钮与函数已删除）
 - [x] 在设置页面的销毁钩子中添加立即保存
 - [x] 背景图片支持修改路径
 - [x] 添加goto背景图设置 util-btn， 图标`<Wallpaper />`
@@ -25,7 +25,7 @@
 - [x] 错误处理: 原有的背景图片被删除或移走
 - [ ] 优化thumbnail：hover时显示详情信息（封面支持已实现，见 BookThumbnail + useAutoSaveBookCover）
 - [x] 阻止原本的 ctrl+r，f5等刷新快捷键
-- [ ] 长图缩放样式（首行缩进已实现：reader/style.ts text-indent + LayoutPanel 缩进滑条；zoomLongPic 字段存在但设置项被注释、无消费逻辑）
+- [ ] 长图缩放样式（首行缩进已实现：reader/style.ts text-indent + LayoutPanel 缩进滑条；zoomLongPic 字段与注释设置项已随 8646fa5/4cc586a 删除，现行 ReaderSettings 无长图字段——需按全新功能立项（M），非「接通」小项）
 - [ ] 为APP状态添加一个是否有焦点的标记，并添加一个防误触功能：当窗口没有焦点时，部分功能如翻页会被保护。
 - [x] 设置中的tab默认会不选中，或者说选中了但是没有显示（主设置页已有 getRouteTab 校验；背景页病灶为 'golbal' 拼写与页面 'global' 不匹配，已修正 route.svelte.ts / app.d.ts / navigation schema 三处）
 - [ ] review app.css body 层对 --background 变量的使用（layout.css 独立背景容器已全部改用 `--settings-bg-*` 系列，原 review 对象不存在）
@@ -112,8 +112,8 @@
 - [x] 增强md：table等组件（typography/table.svelte + renderers 18 类 + MarkdownContent 递归渲染已实现）
 - [ ] md渲染优化（人工测试发现，基准样例见 tests/reader/markdown-rendering-sample.md）
     - [ ] 徽标链接渲染优化（badge 图链，如 `[![alt](img)](url)`：link.svelte 的 LinkIcon 前缀图标与 underline 样式不适合徽标场景）
-    - [ ] md内嵌视频默认不播放（html.svelte 直接 `{@html raw}`，`<video autoplay>` 会立即播放；需默认暂停/点击播放）
-    - [ ] details/summary支持优化（现走 html.svelte 原样渲染，无样式与交互适配）
+    - [ ] md内嵌视频默认不播放（html.svelte 直接 `{@html raw}`，`<video autoplay>` 会立即播放；实测 video 不在 marked 块级标签表，被拆为 paragraph 内两个 inline html token，开闭标签各进独立 figure、DOM 断裂，需整块捕获 + 专用 renderer，详见 docs/design-quickwins-md-render.md）
+    - [ ] details/summary支持优化（现走 html.svelte 原样渲染，无样式与交互适配；实测内部含空行时被 marked 拆成 开块/正文段落/闭块 三段，折叠内容漏到 details 元素之外，仅加 CSS 无法修复，需 block 级整块捕获扩展）
     - [ ] 多个连续html块仅单个换行分隔时，marked 合并成一个 html token/代码块（期望各自独立渲染；需在 tokenizer 或预处理层处理）
 - [x] 书籍drag添加到书架
     - [x] 支持批量添加
@@ -124,7 +124,7 @@
 - [x] 透明
     - [x] 窗口透明
     - [x] 背景图透明
-- [ ] 修复上层overlay失效问题
+- [ ] 修复上层overlay失效问题（静态核实两个失效面：滤镜滑条无 backdrop-filter、只作用于遮罩自身纯色；.app-layout isolation:isolate 把 z-index:1000 锁在布局 stacking context 内，Dialog/CommandPalette portal 到 body、Toaster 在布局外，均盖在遮罩上。「完全不可见」级失效需运行时复现确认后再重构）
 - [x] 修复背景层overlay坏掉了的问题
 - [ ] 优化背景图片设置相关代码：runtime/BackgroundRuntime.svelte（原 background-action 已重构移除）、+layout.svelte 渲染 BackgroundRuntime 的初始化/更改/响应链路
 - [ ] reader
@@ -156,7 +156,7 @@
 - [x] 数据库版本管理（drizzle journal → codegen 按版本生成 Migration → tauri-plugin-sql add_migrations 全链路已实装；目前仅 0000 一个版本，多版本升级路径待实际行使）
 - [ ] CI/CD构建
     - [x] CI 检查流水线（.github/workflows/ci.yml：web job 跑 test/check:desktop/check:database/prettier，rust job 跑 cargo check 数据库两 crate）
-    - [ ] CI 补 cozy-reader crate check（需前端 build 产物或缓存方案；tauri generate_context 要求 frontendDist 存在）
+    - [x] CI 补 cozy-reader crate check（源码核实：frontendDist 存在性校验仅在启用 custom-protocol 的 release 分支，该 feature 只由 tauri CLI build 时注入，裸 cargo check 无需前端产物；已加入 ci.yml rust job，待 CI 首跑实测确认；嵌套 Cargo.lock 漂移已清理）
     - [ ] CD 发布构建
     - [ ] 支持绿色版
 - [x] 统一格式化既有漂移文件（94 个已 prettier --write，全仓 check 归零；CI prettier 步骤已转为阻塞）
