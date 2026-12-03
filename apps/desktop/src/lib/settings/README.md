@@ -4,7 +4,7 @@
 
 `settings` 目录包含所有**持久化的用户配置**的定义。
 
-在运行时通过`$lib/stores`实例化，并通过subscribe副作用持久化保存。
+在运行时通过`$lib/stores`实例化，显式 set/update 触发防抖持久化（`$lib/utils/persistence`）。
 
 用户修改后自动保存到文件系统，并在应用启动时加载。
 
@@ -19,7 +19,6 @@
 - `Base.ts` - 基础设置（语言、日志级别、缩放等）
 - `Theme.ts` - 主题设置（模式、类型、效果等）
 - `Layout.ts` - 布局设置（标题栏、页眉、页脚等）
-- `Reader.ts` - 阅读器设置（已过时，请使用 `reader/settings`）
 - `background.ts` - 背景设置（全局背景、图片背景等）
 - `user-settings.ts` - 用户设置主接口，组合所有子设置
 - `index.ts` - 导出所有设置类型和默认值
@@ -41,3 +40,4 @@ $currentSettings.base.langCode = 'zh-cn';
 - 设置修改后会自动保存，无需手动调用保存函数
 - 如需立即保存，可使用 `saveUserSettingsManually()`
 - 所有设置都有默认值，确保向后兼容
+- 旧版 reader 设置块已移除：启动时一次性归档到 settings.json 的 `legacy-reader` 键（见 `$lib/stores/userSettings`），归档成功后不再进入运行时设置；阅读器设置现由 `reader/settings` + `reader-settings.json` 承担

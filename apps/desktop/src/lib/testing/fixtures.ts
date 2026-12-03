@@ -66,15 +66,6 @@ const TEST_DEFAULT_SETTINGS: UserSettings = {
         },
         effects: 'none'
     },
-    reader: {
-        fontFamily: '',
-        viewerWidth: 60,
-        fontSize: 20,
-        lineHeight: 180,
-        firstLineIndent: false,
-        zoomLongPic: false,
-        scrollBarVisable: false
-    },
     background: {} as UserSettings['background'],
     keybindings: { rules: [] }
 };

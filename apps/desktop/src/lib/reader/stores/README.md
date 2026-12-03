@@ -12,20 +12,12 @@
 
 管理 Reader 的全局默认设置，持久化到 `reader-settings.json`。
 
-**包含的设置块**：
-
-- `font` - 字体设置（字体族、大小、粗细等）
-- `layout` - 布局设置（边距、列数、滚动模式等）
-- `style` - 样式设置（主题、颜色、代码高亮等）
-- `viewConfig` - 视图配置（显示选项、进度样式等）
-- `tts` - TTS 配置（语音、语速等）
-- `translator` - 翻译配置（提供商、目标语言等）
-- `screen` - 屏幕配置（方向等）
+**结构**：扁平字段（无嵌套块），合并自 `reader/settings` 的字体、布局、样式、视图、TTS、翻译、屏幕等默认值，例如 `defaultFontSize`、`gapPercent`、`scrolled`、`theme`。
 
 **特点**：
 
-- ✅ 持久化存储
-- ✅ 自动保存（10秒防抖）
+- ✅ 持久化存储（`$lib/utils/persistence`）
+- ✅ 显式 set/update 触发防抖持久化（10秒），恢复阶段不写盘
 - ✅ 全局默认值，每本书可以覆盖
 
 **使用方式**：
@@ -35,7 +27,7 @@ import { inject } from '$lib/utils/context';
 import { READER_SETTINGS } from '$lib/reader/stores/readerSettings';
 
 const readerSettings = inject(READER_SETTINGS);
-$readerSettings.font.defaultFontSize = 18; // 自动保存
+readerSettings.update((s) => ({ ...s, defaultFontSize: 18 })); // 10 秒防抖后自动保存
 ```
 
 ### State Store（运行时状态）

@@ -14,16 +14,17 @@
 
 ### Settings Store（持久化配置）
 
-Settings store 管理持久化的用户配置，会自动保存到文件系统：
+Settings store 管理持久化的用户配置，显式 set/update 触发防抖持久化（`$lib/utils/persistence`）：
 
 - `userSettings.ts` - 用户设置 store（基础、主题、布局等）
 - `reader/stores/readerSettings.ts` - Reader 设置 store（字体、布局、样式等）
 
 **特点**：
 
-- 自动保存（10秒防抖）
-- 应用启动时自动加载
-- 修改后自动持久化
+- 显式写入后自动保存（10秒防抖），恢复阶段不写盘
+- 应用启动时自动加载，恢复时合并默认值
+- 需要立即落盘时用 `saveUserSettingsManually()` / `forceSaveUserSettings()`
+- `userSettings` 加载时会把旧版 reader 设置块一次性归档到 settings.json 的 `legacy-reader` 键，归档成功后从运行时设置中丢弃；归档失败则本次保留原值，下次启动重试
 
 ### State Store（运行时状态）
 

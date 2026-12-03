@@ -1,6 +1,5 @@
 import { DefaultBaseSettings, SUPPORTED_LANG, type AppLanguageCode, type BaseSettings } from './Base';
 import { DefaultLayoutSettings, migrateTitleBarConfig, type LayoutSettings } from './Layout';
-import { DefaultReaderSettings, type ReaderSettings } from './Reader';
 import { DefaultThemeSettings, type ThemeSettings } from './Theme';
 import { DefaultBackgroundSettings, type BackgroundSettings } from './background';
 import { DefaultKeybindingSettings, type KeybindingSettings } from './Keybindings';
@@ -9,7 +8,6 @@ export interface UserSettings {
     base: BaseSettings;
     layout: LayoutSettings;
     theme: ThemeSettings;
-    reader: ReaderSettings;
     background: BackgroundSettings;
     keybindings: KeybindingSettings;
 }
@@ -19,7 +17,6 @@ export const DEFAULT_SETTINGS: UserSettings = {
     base: DefaultBaseSettings,
     layout: DefaultLayoutSettings,
     theme: DefaultThemeSettings,
-    reader: DefaultReaderSettings,
     background: DefaultBackgroundSettings,
     keybindings: DefaultKeybindingSettings
 };

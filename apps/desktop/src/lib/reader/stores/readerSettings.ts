@@ -1,10 +1,14 @@
 /**
  * Reader 设置 Store
- * 独立的 Reader 设置持久化存储，参考 userSettings.ts 的实现
+ * 基于 $lib/utils/persistence 的显式 set/update 防抖持久化（10 秒）。
  */
 
-import { writable, type Writable, get } from 'svelte/store';
-import { LazyStore } from '@tauri-apps/plugin-store';
+import { get, type Writable } from 'svelte/store';
+import {
+    createPersistentWritable,
+    createLazyStorePersistenceAdapter,
+    isPersistentWritable
+} from '$lib/utils/persistence';
 import { DEFAULT_READER_SETTINGS, type ReaderSettings } from '../settings';
 import { InjectionToken } from '$lib/utils/context';
 
@@ -14,79 +18,45 @@ export const READER_SETTINGS = new InjectionToken<Writable<ReaderSettings>>(
     READER_SETTINGS_KEY_STR
 );
 
-// 创建配置存储
-const readerConfigStore = new LazyStore('reader-settings.json');
-
-/**
- * 更新并保存 Reader 设置
- *
- * @param value ReaderSettings 对象
- */
-async function saveReaderConfigStore(value: ReaderSettings) {
-    const cleanValue = clean(value);
-    await readerConfigStore.set(READER_SETTINGS_KEY_STR, cleanValue);
-    return readerConfigStore.save();
-}
-
-// 延时保存
-let timer: ReturnType<typeof setTimeout>;
-// timer 状态
-let waitingToSave: boolean = false;
-
-function clean(value: any) {
+function clean(value: unknown): unknown {
     return JSON.parse(JSON.stringify(value));
 }
 
-/**
- * 如果有较新的设置未保存，立即保存 Reader 设置
- */
-export async function saveReaderSettingsManually(store: Writable<ReaderSettings>): Promise<void> {
-    console.log('try to save ReaderSettings Manually');
-    if (waitingToSave) {
-        clearTimeout(timer);
-        waitingToSave = false;
-        forceSaveReaderSettings(store);
-        console.log('saveReaderSettingsManually success');
-    }
-}
+const adapter = createLazyStorePersistenceAdapter<ReaderSettings>({
+    fileName: 'reader-settings.json',
+    key: READER_SETTINGS_KEY_STR,
+    serialize: clean,
+    deserialize: clean
+});
 
 /**
- * 强制立即保存 Reader 设置
- */
-export async function forceSaveReaderSettings(store: Writable<ReaderSettings>): Promise<void> {
-    const currentValue = get(store);
-    return saveReaderConfigStore(currentValue);
-}
-
-/**
- * 加载 Reader 设置
+ * 加载 Reader 设置：恢复时按默认值浅合并补缺字段，未知键原样保留。
  */
 export async function loadReaderSettings(): Promise<Writable<ReaderSettings>> {
-    const store = writable<ReaderSettings>(DEFAULT_READER_SETTINGS);
-    const savedConfig = await readerConfigStore.get(READER_SETTINGS_KEY_STR);
-    const cleanConfig = savedConfig ? clean(savedConfig) : null;
-
-    if (cleanConfig) {
-        const mergedConfig = {
+    return createPersistentWritable<ReaderSettings>({
+        adapter,
+        defaults: DEFAULT_READER_SETTINGS,
+        migrate: (value) => ({
             ...DEFAULT_READER_SETTINGS,
-            ...cleanConfig
-        };
-        store.set(mergedConfig);
-    }
-
-    // 订阅，自动保存
-    store.subscribe((value) => {
-        if (timer) clearTimeout(timer);
-        waitingToSave = true;
-        timer = setTimeout(() => {
-            waitingToSave = false;
-            saveReaderConfigStore(value);
-        }, 10000); // 10秒防抖
+            ...(value as Partial<ReaderSettings>)
+        }),
+        debounceMs: 10000,
+        onSaveError: (error) => console.error('Failed to save reader settings', error)
     });
+}
 
-    return {
-        subscribe: store.subscribe,
-        set: store.set,
-        update: store.update
-    };
+/** 有未保存的显式变更时立即落盘，并取消排队中的防抖保存。 */
+export async function saveReaderSettingsManually(store: Writable<ReaderSettings>): Promise<void> {
+    if (!isPersistentWritable(store)) return;
+    await store.flush();
+}
+
+/** 强制立即保存 Reader 设置（clean 快照也写盘）。 */
+export async function forceSaveReaderSettings(store: Writable<ReaderSettings>): Promise<void> {
+    if (isPersistentWritable(store)) {
+        await store.forceSave();
+        return;
+    }
+    await adapter.save(get(store));
+    await adapter.flush?.();
 }

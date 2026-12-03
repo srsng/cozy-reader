@@ -7,7 +7,6 @@ import {
 } from '$lib/settings/Theme';
 import { DefaultBaseSettings, langCode2Name } from '$lib/settings/Base';
 import { DefaultLayoutSettings } from '$lib/settings/Layout';
-import { DefaultReaderSettings } from '$lib/settings/Reader';
 import type {
     SettingGroup,
     SettingKey,
@@ -329,111 +328,6 @@ export const settingsConfiguration: readonly SettingPropertySchema[] = [
         keywords: ['窗口效果', '背景效果', 'mica', 'acrylic', 'blur'],
         ui: { presentation: 'custom', component: 'themeEffects' }
     }
-    // TODO: hidden settings for tmp
-    // {
-    //     key: 'reader.fontFamily',
-    //     category: 'reader',
-    //     group: 'reader.font',
-    //     title: '字体族',
-    //     description: '设置阅读器使用的字体',
-    //     type: 'string',
-    //     default: DefaultReaderSettings.fontFamily,
-    //     order: 160,
-    //     tags: ['reader', 'font'],
-    //     keywords: ['字体', 'font family'],
-    //     ui: {
-    //         presentation: 'custom',
-    //         component: 'fontFamily',
-    //         placeholder: "请输入字体名称，如：'Microsoft YaHei', sans-serif"
-    //     }
-    // },
-    // {
-    //     key: 'reader.fontSize',
-    //     category: 'reader',
-    //     group: 'reader.font',
-    //     title: '字体大小',
-    //     description: '调整文字大小',
-    //     type: 'number',
-    //     default: DefaultReaderSettings.fontSize,
-    //     minimum: 12,
-    //     maximum: 48,
-    //     multipleOf: 1,
-    //     order: 170,
-    //     tags: ['reader', 'font'],
-    //     keywords: ['字号', '文字大小', 'font size'],
-    //     ui: { presentation: 'slider', format: 'px' }
-    // },
-    // {
-    //     key: 'reader.lineHeight',
-    //     category: 'reader',
-    //     group: 'reader.font',
-    //     title: '行高',
-    //     description: '调整行间距',
-    //     type: 'number',
-    //     default: DefaultReaderSettings.lineHeight,
-    //     minimum: 120,
-    //     maximum: 300,
-    //     multipleOf: 10,
-    //     order: 180,
-    //     tags: ['reader', 'font'],
-    //     keywords: ['行间距', 'line height'],
-    //     ui: { presentation: 'slider', format: 'percentage' }
-    // },
-    // {
-    //     key: 'reader.viewerWidth',
-    //     category: 'reader',
-    //     group: 'reader.layout',
-    //     title: '阅读器宽度',
-    //     description: '调整阅读区域宽度',
-    //     type: 'number',
-    //     default: DefaultReaderSettings.viewerWidth,
-    //     minimum: 30,
-    //     maximum: 90,
-    //     multipleOf: 5,
-    //     order: 190,
-    //     tags: ['reader', 'layout'],
-    //     keywords: ['阅读区域', '宽度', 'viewer width'],
-    //     ui: { presentation: 'slider', format: 'percentage' }
-    // },
-    // {
-    //     key: 'reader.firstLineIndent',
-    //     category: 'reader',
-    //     group: 'reader.layout',
-    //     title: '首行缩进',
-    //     description: '段落首行自动缩进',
-    //     type: 'boolean',
-    //     default: DefaultReaderSettings.firstLineIndent,
-    //     order: 200,
-    //     tags: ['reader', 'layout', 'typography'],
-    //     keywords: ['段落缩进', 'indent'],
-    //     ui: { presentation: 'switch' }
-    // },
-    // {
-    //     key: 'reader.zoomLongPic',
-    //     category: 'reader',
-    //     group: 'reader.layout',
-    //     title: '长图缩放',
-    //     description: '自动缩放长图片以适应阅读高度',
-    //     type: 'boolean',
-    //     default: DefaultReaderSettings.zoomLongPic,
-    //     order: 210,
-    //     tags: ['reader', 'image'],
-    //     keywords: ['长图', '图片缩放', 'image'],
-    //     ui: { presentation: 'switch' }
-    // },
-    // {
-    //     key: 'reader.scrollBarVisable',
-    //     category: 'reader',
-    //     group: 'reader.layout',
-    //     title: '滚动条可见',
-    //     description: '显示滚动条',
-    //     type: 'boolean',
-    //     default: DefaultReaderSettings.scrollBarVisable,
-    //     order: 220,
-    //     tags: ['reader', 'layout'],
-    //     keywords: ['滚动条', 'scrollbar'],
-    //     ui: { presentation: 'switch' }
-    // }
 ];
 
 function createDefaultSettingViewModel(schema: SettingPropertySchema): SettingViewModel {

@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { writable, type Writable } from 'svelte/store';
 import type { PersistentWritable, PersistentWritableOptions } from './types';
 
 async function resolveDefaults<T>(defaults: T | (() => T | Promise<T>)): Promise<T> {
@@ -96,4 +96,13 @@ export async function createPersistentWritable<T>(
             return dirty;
         }
     };
+}
+
+/**
+ * 判断 store 是否具备持久化钩子（flush/isDirty），用于装配层区分
+ * createPersistentWritable 产物与裸 writable。
+ */
+export function isPersistentWritable<T>(store: Writable<T>): store is PersistentWritable<T> {
+    const candidate = store as Partial<PersistentWritable<T>>;
+    return typeof candidate.flush === 'function' && typeof candidate.isDirty === 'function';
 }
