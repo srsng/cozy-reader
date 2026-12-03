@@ -82,21 +82,6 @@ export const settingsGroups: SettingGroup[] = [
         description: '设置窗口背景层效果',
         order: 40
     }
-    // TODO: hidden settings for tmp
-    // {
-    //     id: 'reader.font',
-    //     tab: 'reader',
-    //     label: '字体设置',
-    //     description: '配置阅读器的字体相关选项',
-    //     order: 10
-    // },
-    // {
-    //     id: 'reader.layout',
-    //     tab: 'reader',
-    //     label: '布局设置',
-    //     description: '配置阅读器的布局选项',
-    //     order: 20
-    // }
 ];
 
 export const settingsConfiguration: readonly SettingPropertySchema[] = [

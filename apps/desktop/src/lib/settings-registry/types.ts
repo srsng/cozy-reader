@@ -14,7 +14,7 @@ export type SettingPresentation =
     | 'button-group'
     | 'custom';
 export type SettingFormat = 'ratio-percentage' | 'percentage' | 'px' | 'number';
-export type SettingCustomComponent = 'zoom' | 'fontFamily' | 'themeEffects';
+export type SettingCustomComponent = 'zoom' | 'themeEffects';
 
 export type SettingKey =
     | 'base.langCode'
@@ -31,14 +31,7 @@ export type SettingKey =
     | 'theme.data.standard.name'
     | 'theme.data.four_colors.hue'
     | 'theme.data.pony.name'
-    | 'theme.effects'
-    | 'reader.fontFamily'
-    | 'reader.fontSize'
-    | 'reader.lineHeight'
-    | 'reader.viewerWidth'
-    | 'reader.firstLineIndent'
-    | 'reader.zoomLongPic'
-    | 'reader.scrollBarVisable';
+    | 'theme.effects';
 
 export type SettingOption<Value extends string = string> = {
     value: Value;
@@ -270,12 +263,5 @@ const settingsConfigurationKeys: SettingKey[] = [
     'theme.data.standard.name',
     'theme.data.four_colors.hue',
     'theme.data.pony.name',
-    'theme.effects',
-    'reader.fontFamily',
-    'reader.fontSize',
-    'reader.lineHeight',
-    'reader.viewerWidth',
-    'reader.firstLineIndent',
-    'reader.zoomLongPic',
-    'reader.scrollBarVisable'
+    'theme.effects'
 ];

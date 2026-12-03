@@ -16,7 +16,6 @@
         setNestedValue
     } from '$lib/settings-registry';
     import { hasSettingHandler, runSettingHandler, getCurrentThemeMode } from './setting-handlers';
-    import FontFamilyInput from './FontFamilyInput.svelte';
     import ThemeEffectsInput from './ThemeEffectsInput.svelte';
     import ZoomInput from './ZoomInput.svelte';
     import type { Writable } from 'svelte/store';
@@ -191,14 +190,6 @@
             {:else}
                 <Button variant="outline" size="sm" disabled>暂无选项</Button>
             {/if}
-        {:else if entry.type === 'custom' && entry.component === 'fontFamily'}
-            <FontFamilyInput
-                value={String(currentValue ?? '')}
-                defaultValue={String(entry.defaultValue ?? '')}
-                placeholder={entry.placeholder}
-                disabled={isDisabled}
-                onSave={commit}
-            />
         {:else if entry.type === 'custom' && entry.component === 'themeEffects'}
             <ThemeEffectsInput value={currentValue as never} disabled={isDisabled} />
         {:else if entry.type === 'custom' && entry.component === 'zoom'}
