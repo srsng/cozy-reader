@@ -5,6 +5,8 @@ import Link from './link.svelte';
 import Text from './text.svelte';
 import Strong from './strong.svelte';
 import Html from './html.svelte';
+import Details from './details.svelte';
+import Media from './media.svelte';
 import Paragraph from './paragraph.svelte';
 import Br from './br.svelte';
 import Em from './em.svelte';
@@ -28,6 +30,8 @@ const renderers = {
     text: Text,
     strong: Strong,
     html: Html,
+    details: Details,
+    media: Media,
     paragraph: Paragraph,
     br: Br,
     em: Em,
@@ -46,6 +50,8 @@ export {
     Text,
     Strong,
     Html,
+    Details,
+    Media,
     Paragraph,
     Br,
     Em,

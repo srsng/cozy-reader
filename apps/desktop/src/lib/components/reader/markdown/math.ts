@@ -6,6 +6,12 @@ import type {
     Tokens
 } from 'marked';
 import { Lexer } from 'marked';
+import {
+    splitMergedHtmlToken,
+    tokenizeDetailsBlock,
+    tokenizeMediaBlock,
+    type HtmlBlockToken
+} from './html-blocks';
 
 export interface MathToken extends Tokens.Generic {
     type: 'math';
@@ -14,7 +20,7 @@ export interface MathToken extends Tokens.Generic {
     displayMode: boolean;
 }
 
-export type MarkdownToken = Token | MathToken;
+export type MarkdownToken = Token | MathToken | HtmlBlockToken;
 
 export function normalizeMarkdownLineEndings(content: string): string {
     return content.replace(/\r\n?/g, '\n');
@@ -346,10 +352,29 @@ const tokenizerExtensions = mathExtensions.filter(isTokenizerExtension);
 const blockExtensions = tokenizerExtensions.filter((extension) => extension.level === 'block');
 const inlineExtensions = tokenizerExtensions.filter((extension) => extension.level === 'inline');
 
+// details / 成对 media 标签整块捕获：marked 内置 html 规则遇内部空行会截断
+// （details 折叠内容漏到元素外）、video 不在块级标签表（开闭标签拆成 inline
+// token、DOM 断裂），扩展先于内置规则执行，整块产出单 token；未闭合回退内置。
+const htmlBlockExtensions: TokenizerExtension[] = [
+    {
+        name: 'details-block',
+        level: 'block',
+        tokenizer: tokenizeDetailsBlock
+    },
+    {
+        name: 'media-block',
+        level: 'block',
+        tokenizer: tokenizeMediaBlock
+    }
+];
+
 export const mathLexerExtensions: NonNullable<MarkedOptions['extensions']> = {
     renderers: {},
     childTokens: {},
-    block: blockExtensions.map((extension) => extension.tokenizer),
+    block: [
+        ...htmlBlockExtensions.map((extension) => extension.tokenizer),
+        ...blockExtensions.map((extension) => extension.tokenizer)
+    ],
     inline: inlineExtensions.map((extension) => extension.tokenizer),
     startBlock: blockExtensions.flatMap((extension) => (extension.start ? [extension.start] : [])),
     startInline: inlineExtensions.flatMap((extension) => (extension.start ? [extension.start] : []))
@@ -364,8 +389,32 @@ export const markdownLexerOptions: MarkedOptions = {
     extensions: mathLexerExtensions
 };
 
+// marked 类型声明把 Lexer.tokenizer 标为 private，但运行时是公开实例属性
+// （marked.esm.js 的 Lexer 构造器直接赋值）。实例级包装是官方扩展机制之外
+// 唯一可行的 html tokenizer 拦截点：构造器 tokenizer 选项传部分对象会崩、
+// marked.use 的合并语义未验证。此处以最小结构类型访问，升级 marked 时需回归。
+interface LexerWithTokenizer {
+    tokenizer: {
+        html: (src: string) => Tokens.HTML | undefined;
+    };
+}
+
 export function lexMarkdown(content: string): MarkdownToken[] {
     const lexer = new Lexer(markdownLexerOptions);
+
+    // 实例级包装内置 html tokenizer：把单换行分隔被合并的多个顶层 html 块
+    // 拆为独立 token（标签配平扫描，嵌套/raw 内容/注释不拆）。
+    // Lexer 按首 piece 的 raw 长度消费 src，剩余 src 会被再次 lex（尾部 piece
+    // 天然独立成 token），因此这里只返回首 piece，不携带其余 piece，避免重复。
+    const tokenizer = (lexer as unknown as LexerWithTokenizer).tokenizer;
+    const originalHtml = tokenizer.html.bind(tokenizer);
+    tokenizer.html = (src: string) => {
+        const token = originalHtml(src);
+        if (!token) return token;
+        const pieces = splitMergedHtmlToken(token);
+        return pieces.length > 1 ? pieces[0] : token;
+    };
+
     return lexer.lex(
         normalizeStandaloneDollarBlockSpacing(normalizeMarkdownLineEndings(content))
     ) as MarkdownToken[];

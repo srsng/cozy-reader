@@ -121,7 +121,7 @@ E = mc^2
 
 ### 内嵌视频
 
-期望：默认不播放，点击后播放。现状：autoplay 生效，打开即播。（imgs/ 下暂无视频文件，需自行放置 sample-video.mp4 后验证）
+期望：默认不播放，点击后播放。现状：autoplay 生效，打开即播。（imgs/sample-video.mp4 已放置：ffmpeg 生成的 2 秒测试资产）
 
 <video src="./imgs/sample-video.mp4" controls autoplay muted width="320"></video>
 

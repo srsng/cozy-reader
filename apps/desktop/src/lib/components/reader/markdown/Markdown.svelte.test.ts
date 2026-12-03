@@ -159,4 +159,58 @@ describe('Markdown rendering', () => {
         expect(body).toContain('preload="metadata"');
         expect(body).toContain('controls');
     });
+
+    it('renders simple video as native media element with resolved local src', () => {
+        const { body } = renderMarkdown(
+            '<video src="./imgs/sample-video.mp4" controls autoplay muted width="320"></video>'
+        );
+
+        expect(body).toContain('<video');
+        expect(body).toContain('width="320"');
+        expect(body).not.toContain('data-html-block');
+    });
+
+    it('falls back to html block for video with source children', () => {
+        const { body } = renderMarkdown(
+            '<video controls>\n<source src="a.mp4" type="video/mp4">\n</video>'
+        );
+
+        expect(body).toContain('<source');
+        expect(body).not.toMatch(/autoplay/i);
+    });
+
+    it('renders two single-newline divs as separate html containers', () => {
+        const { body } = renderMarkdown('<div>第一个块</div>\n<div>第二个块</div>');
+        const containers = body.match(/data-html-block="true"/g) ?? [];
+
+        expect(containers).toHaveLength(2);
+        expect(body).toContain('第一个块');
+        expect(body).toContain('第二个块');
+    });
+
+    it('keeps details content inside the details element despite blank lines', () => {
+        const { body } = renderMarkdown(
+            '<details>\n<summary>点击展开详情</summary>\n\n折叠内容：一段文本。\n\n</details>'
+        );
+
+        expect(body).toContain('<details>');
+        expect(body).toContain('<summary>点击展开详情</summary>');
+        const detailsStart = body.indexOf('<details>');
+        const detailsEnd = body.indexOf('</details>');
+        const contentIndex = body.indexOf('折叠内容');
+
+        expect(detailsStart).toBeGreaterThan(-1);
+        expect(contentIndex).toBeGreaterThan(detailsStart);
+        expect(contentIndex).toBeLessThan(detailsEnd);
+    });
+
+    it('renders nested details as a single captured block', () => {
+        const { body } = renderMarkdown(
+            '<details>\n<summary>outer</summary>\n<details>\n<summary>inner</summary>\nx\n</details>\n</details>'
+        );
+        const outerCount = (body.match(/<details>/g) ?? []).length;
+
+        expect(outerCount).toBe(2);
+        expect(body).toContain('inner');
+    });
 });
