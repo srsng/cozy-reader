@@ -149,4 +149,14 @@ describe('Markdown rendering', () => {
         expect(body).toContain('hover:underline');
         expect(body).toContain('text-primary');
     });
+
+    it('strips autoplay from embedded media before inserting into DOM', () => {
+        const { body } = renderMarkdown(
+            '<video src="./imgs/sample-video.mp4" controls autoplay muted width="320"></video>'
+        );
+
+        expect(body).not.toMatch(/autoplay/i);
+        expect(body).toContain('preload="metadata"');
+        expect(body).toContain('controls');
+    });
 });

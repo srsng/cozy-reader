@@ -1,9 +1,14 @@
 <script lang="ts">
+    import { stripMediaAutoplay } from './html-utils';
+
     interface Props {
         raw: string;
     }
 
     const { raw }: Props = $props();
+
+    // 插入 DOM 前剥离媒体 autoplay，避免打开即播；源码视图展示实际渲染内容
+    const renderedRaw = $derived(stripMediaAutoplay(raw));
 
     let showSource = $state(false);
 
@@ -34,11 +39,12 @@
         </button>
     </figcaption>
     {#if showSource}
-        <pre class="max-h-[32rem] overflow-auto p-3 text-sm leading-relaxed"><code>{raw}</code
+        <pre class="max-h-[32rem] overflow-auto p-3 text-sm leading-relaxed"><code
+                >{renderedRaw}</code
             ></pre>
     {:else}
         <div class="py-3">
-            {@html raw}
+            {@html renderedRaw}
         </div>
     {/if}
 </figure>
