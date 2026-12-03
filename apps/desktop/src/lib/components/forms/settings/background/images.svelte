@@ -47,6 +47,30 @@
         }
     }
 
+    // 重新选择背景图片：只更新路径，保留该图片的其他配置
+    async function reselectBackgroundImage(imageId: string) {
+        try {
+            const filePath = await askOpenImg();
+            if (filePath) {
+                const imageIndex = $currentSettings.background.images.findIndex(
+                    (img) => img.id === imageId
+                );
+                if (imageIndex !== -1) {
+                    $currentSettings.background.images[imageIndex].filePath = filePath;
+
+                    toast.success('背景图片已更新', {
+                        description: '图片路径已更新，配置保持不变'
+                    });
+                }
+            }
+        } catch (error) {
+            toast.error('选择图片失败', {
+                description: `${error}`
+            });
+            console.error('选择图片失败:', error);
+        }
+    }
+
     // 删除背景图片
     async function removeImage(imageId: string) {
         if (
@@ -325,6 +349,14 @@
                                     onclick={() => activateImage(image.id)}
                                 >
                                     <Eye />
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    class="size-8"
+                                    title="重新选择图片"
+                                    onclick={() => reselectBackgroundImage(image.id)}
+                                >
+                                    <Upload />
                                 </Button>
                                 {@render imageTooltip(image)}
 

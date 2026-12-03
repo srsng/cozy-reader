@@ -24,9 +24,7 @@
     import { Label } from '$ui/label';
     import { Switch } from '$ui/switch';
     import * as Select from '$ui/select';
-    import { RotateCcw, Upload } from 'lucide-svelte';
-    import { askOpenImg } from '$lib/utils/file';
-    import { toast } from 'svelte-sonner';
+    import { RotateCcw } from 'lucide-svelte';
     import { Separator } from '$ui/separator';
     import SliderWithControls from '$lib/components/common/slider-with-controls.svelte';
 </script>
@@ -75,31 +73,6 @@
         );
         if (imageIndex !== -1) {
             $currentSettings.background.images[imageIndex].themeBinding = undefined;
-        }
-    }
-
-    // 重新选择背景图片
-    async function reselectBackgroundImage(imageId: string) {
-        try {
-            const filePath = await askOpenImg();
-            if (filePath) {
-                const imageIndex = $currentSettings.background.images.findIndex(
-                    (img) => img.id === imageId
-                );
-                if (imageIndex !== -1) {
-                    // 更新图片路径，保持其他配置不变
-                    $currentSettings.background.images[imageIndex].filePath = filePath;
-
-                    toast.success('背景图片已更新', {
-                        description: '图片路径已更新，配置保持不变'
-                    });
-                }
-            }
-        } catch (error) {
-            toast.error('选择图片失败', {
-                description: `${error}`
-            });
-            console.error('选择图片失败:', error);
         }
     }
 </script>
@@ -273,17 +246,6 @@
                                 }
                             }}
                         />
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            title="重新选择图片"
-                            onclick={() =>
-                                reselectBackgroundImage(
-                                    $currentSettings.background.images[activeImageIndex].id
-                                )}
-                        >
-                            <Upload />
-                        </Button>
                         <Button
                             variant="outline"
                             size="icon"
