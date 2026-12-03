@@ -26,7 +26,7 @@
 >
     {@render children?.()}
     <ChevronDownIcon
-        class="group-data-[state=open]/navigation-menu-trigger:rotate-180 relative top-px ml-1 size-3 transition duration-300"
+        class="relative top-px ml-1 size-3 transition duration-300 group-data-[state=open]/navigation-menu-trigger:rotate-180"
         aria-hidden="true"
     />
 </NavigationMenuPrimitive.Trigger>

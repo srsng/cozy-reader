@@ -15,7 +15,7 @@
     onMount(() => {
         // 重定向异步操作易失败
         goReaderHome();
-    })
+    });
 </script>
 
 <div class="container mx-auto max-w-4xl px-4 py-8" in:slide>

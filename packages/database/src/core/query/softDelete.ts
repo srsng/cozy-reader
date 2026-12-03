@@ -11,12 +11,12 @@ import { isValidTableName, isValidColumnName } from '../validation/field';
 
 /**
  * 软删除记录
- * 
+ *
  * 并发安全保证：
  * - SQLite 默认使用 SERIALIZABLE 隔离级别，提供强一致性保证
  * - WHERE 条件中的 `AND ${deletedAtColumn} IS NULL` 确保幂等性
  * - 如果记录已被删除，rowsAffected 为 0，会抛出 RECORD_NOT_FOUND 错误
- * 
+ *
  * 注意：对于需要多个操作原子性的场景（如更新书籍+创建会话），
  * 应使用事务包装（参考 Transaction 类）
  */
@@ -55,11 +55,11 @@ export async function softDelete(
 
 /**
  * 硬删除记录（物理删除）
- * 
+ *
  * 并发安全保证：
  * - SQLite 默认使用 SERIALIZABLE 隔离级别
  * - 如果记录不存在，rowsAffected 为 0，会抛出 RECORD_NOT_FOUND 错误
- * 
+ *
  * 注意：硬删除操作不可逆，请谨慎使用
  */
 export async function hardDelete(
@@ -74,13 +74,10 @@ export async function hardDelete(
         throw new DatabaseError(`Invalid table name: ${table}`, 'OPERATION_FAILED');
     }
 
-    const result = await executeUpdate(
-        db,
-        dbName,
-        `DELETE FROM ${table} WHERE id = ?`,
-        [id],
-        { ...options, operationName: `hardDelete:${table}` }
-    );
+    const result = await executeUpdate(db, dbName, `DELETE FROM ${table} WHERE id = ?`, [id], {
+        ...options,
+        operationName: `hardDelete:${table}`
+    });
 
     if (result.rowsAffected === 0) {
         throw new DatabaseError(
@@ -92,7 +89,7 @@ export async function hardDelete(
 
 /**
  * 恢复已删除的记录
- * 
+ *
  * 并发安全保证：
  * - SQLite 默认使用 SERIALIZABLE 隔离级别
  * - WHERE 条件中的 `AND ${deletedAtColumn} IS NOT NULL` 确保只恢复已删除的记录
@@ -132,7 +129,7 @@ export async function restoreDeleted(
 
 /**
  * 检查记录是否已软删除
- * 
+ *
  * @param db 数据库连接
  * @param dbName 数据库名称
  * @param table 表名
@@ -178,4 +175,3 @@ export async function isDeleted(
 
     return result[0].deleted_at !== null && result[0].deleted_at !== 0;
 }
-

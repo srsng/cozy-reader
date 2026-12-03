@@ -1,28 +1,35 @@
 import { describe, it, expect } from 'vitest';
-import { buildSortClause, buildPaginationClause, buildSearchCondition, buildTagFilterCondition, buildSoftDeleteCondition, escapeLikeQuery } from '../../../src/core/query';
+import {
+    buildSortClause,
+    buildPaginationClause,
+    buildSearchCondition,
+    buildTagFilterCondition,
+    buildSoftDeleteCondition,
+    escapeLikeQuery
+} from '../../../src/core/query';
 
 describe('queryBuilder', () => {
     describe('buildSortClause', () => {
         it('应该使用提供的排序字段', () => {
-            const fieldMap = { 'title': 'title', 'addedAt': 'added_at' };
+            const fieldMap = { title: 'title', addedAt: 'added_at' };
             const result = buildSortClause('title', 'asc', fieldMap, 'added_at');
             expect(result).toBe('title ASC');
         });
 
         it('应该使用默认排序字段当提供的字段不存在时', () => {
-            const fieldMap = { 'title': 'title' };
+            const fieldMap = { title: 'title' };
             const result = buildSortClause('invalid', 'desc', fieldMap, 'added_at');
             expect(result).toBe('added_at DESC');
         });
 
         it('应该使用默认排序字段当未提供排序字段时', () => {
-            const fieldMap = { 'title': 'title' };
+            const fieldMap = { title: 'title' };
             const result = buildSortClause(undefined, 'desc', fieldMap, 'added_at');
             expect(result).toBe('added_at DESC');
         });
 
         it('应该默认使用 DESC 当未提供排序方向时', () => {
-            const fieldMap = { 'title': 'title' };
+            const fieldMap = { title: 'title' };
             const result = buildSortClause('title', undefined, fieldMap, 'added_at');
             expect(result).toBe('title DESC');
         });
@@ -90,7 +97,9 @@ describe('queryBuilder', () => {
     describe('buildTagFilterCondition', () => {
         it('应该构建标签筛选条件', () => {
             const result = buildTagFilterCondition(['fiction', 'sci-fi']);
-            expect(result.condition).toBe('(EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value = ?) OR EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value = ?))');
+            expect(result.condition).toBe(
+                '(EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value = ?) OR EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value = ?))'
+            );
             expect(result.params).toEqual(['fiction', 'sci-fi']);
         });
 
@@ -102,7 +111,9 @@ describe('queryBuilder', () => {
 
         it('应该使用自定义标签列名', () => {
             const result = buildTagFilterCondition(['fiction'], 'custom_tags');
-            expect(result.condition).toBe('(EXISTS (SELECT 1 FROM json_each(custom_tags) WHERE json_each.value = ?))');
+            expect(result.condition).toBe(
+                '(EXISTS (SELECT 1 FROM json_each(custom_tags) WHERE json_each.value = ?))'
+            );
             expect(result.params).toEqual(['fiction']);
         });
     });
@@ -151,4 +162,3 @@ describe('queryBuilder', () => {
         });
     });
 });
-

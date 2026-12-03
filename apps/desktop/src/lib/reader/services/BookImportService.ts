@@ -1,4 +1,9 @@
-import { BookService, type Book, type BookUpdate, type DatabaseResult } from '@cozy-reader/database';
+import {
+    BookService,
+    type Book,
+    type BookUpdate,
+    type DatabaseResult
+} from '@cozy-reader/database';
 import { getFileInfo as getFileInfoApi } from '$lib/apis/fs';
 import type { FileInfo } from '$lib/backend/types/FileInfo';
 import type { BookMetadata } from '../types';
@@ -63,7 +68,10 @@ function normalizeFileSize(size: FileInfo['size'] | number | undefined): number 
 
 export class BookImportService {
     private readonly addBookByFsPathFn: (path: string) => Promise<DatabaseResult<Book>>;
-    private readonly updateBook: (id: number, input: ImportedBookUpdate) => Promise<DatabaseResult<Book>>;
+    private readonly updateBook: (
+        id: number,
+        input: ImportedBookUpdate
+    ) => Promise<DatabaseResult<Book>>;
     private readonly documentService: Pick<DocumentService, 'importBook'>;
     private readonly getFileInfo: (path: string) => Promise<FileInfo | undefined>;
     private readonly warn: (message: string, error: unknown) => void;

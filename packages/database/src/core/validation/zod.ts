@@ -13,18 +13,17 @@ import { DatabaseError } from '../errors';
  * @returns 验证后的记录
  * @throws DatabaseError 如果验证失败
  */
-export function validateRecord<T>(
-    record: unknown,
-    schema: z.ZodType<T>
-): T {
+export function validateRecord<T>(record: unknown, schema: z.ZodType<T>): T {
     try {
         return schema.parse(record);
     } catch (error) {
         if (error instanceof z.ZodError) {
-            const errors = error.issues.map((issue) => {
-                const path = issue.path.length > 0 ? issue.path.join('.') : 'root';
-                return `${path}: ${issue.message}`;
-            }).join('; ');
+            const errors = error.issues
+                .map((issue) => {
+                    const path = issue.path.length > 0 ? issue.path.join('.') : 'root';
+                    return `${path}: ${issue.message}`;
+                })
+                .join('; ');
             throw new DatabaseError(
                 `Record validation failed: ${errors}`,
                 'OPERATION_FAILED',
@@ -46,11 +45,7 @@ export function validateRecord<T>(
  * @param defaultValue 验证失败时的默认值
  * @returns 验证后的记录或默认值
  */
-export function safeValidateRecord<T>(
-    record: unknown,
-    schema: z.ZodType<T>,
-    defaultValue: T
-): T {
+export function safeValidateRecord<T>(record: unknown, schema: z.ZodType<T>, defaultValue: T): T {
     try {
         return schema.parse(record);
     } catch {
@@ -64,10 +59,6 @@ export function safeValidateRecord<T>(
  * @param schema Zod Schema
  * @returns 是否符合schema
  */
-export function isValidRecord<T>(
-    record: unknown,
-    schema: z.ZodType<T>
-): record is T {
+export function isValidRecord<T>(record: unknown, schema: z.ZodType<T>): record is T {
     return schema.safeParse(record).success;
 }
-

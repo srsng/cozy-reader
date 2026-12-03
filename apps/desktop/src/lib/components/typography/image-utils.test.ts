@@ -23,9 +23,7 @@ describe('resolveMarkdownImageSource', () => {
                 'public/screenshot.png',
                 '/cozy-reader-fixture/book/README.md'
             )
-        ).toBe(
-            '/cozy-reader-fixture/book/public/screenshot.png'
-        );
+        ).toBe('/cozy-reader-fixture/book/public/screenshot.png');
     });
 
     it('keeps absolute local paths as local paths', () => {
@@ -34,9 +32,7 @@ describe('resolveMarkdownImageSource', () => {
                 'X:\\cozy-reader-fixture\\images\\cover.png',
                 '/cozy-reader-fixture/book/README.md'
             )
-        ).toBe(
-            'X:\\cozy-reader-fixture\\images\\cover.png'
-        );
+        ).toBe('X:\\cozy-reader-fixture\\images\\cover.png');
     });
 
     it('keeps URL-like image sources unchanged', () => {
@@ -47,10 +43,7 @@ describe('resolveMarkdownImageSource', () => {
             )
         ).toBe('https://example.com/image.png');
         expect(
-            resolveMarkdownImageSource(
-                'data:image/png;base64,abc',
-                '/cozy-reader-fixture/book.md'
-            )
+            resolveMarkdownImageSource('data:image/png;base64,abc', '/cozy-reader-fixture/book.md')
         ).toBe('data:image/png;base64,abc');
         expect(
             resolveMarkdownImageSource('blob:http://localhost/id', '/cozy-reader-fixture/book.md')

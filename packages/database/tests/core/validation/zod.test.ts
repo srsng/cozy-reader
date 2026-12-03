@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 import { DatabaseError } from '../../../src/core/errors';
-import { validateRecord, safeValidateRecord, isValidRecord } from '../../../src/core/validation/zod';
+import {
+    validateRecord,
+    safeValidateRecord,
+    isValidRecord
+} from '../../../src/core/validation/zod';
 
 describe('zod validation', () => {
     const testSchema = z.object({
@@ -109,4 +113,3 @@ describe('zod validation', () => {
         });
     });
 });
-

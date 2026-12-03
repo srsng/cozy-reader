@@ -23,9 +23,11 @@ export * from './window';
 export * from './zoom';
 
 /** 创建默认 app 级交互贡献集合。 */
-export function createDefaultAppContributions(options: {
-    platform?: PlatformName;
-} = {}) {
+export function createDefaultAppContributions(
+    options: {
+        platform?: PlatformName;
+    } = {}
+) {
     const platform = options.platform ?? DEFAULT_PLATFORM_INFO.name;
 
     return [

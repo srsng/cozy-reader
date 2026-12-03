@@ -114,7 +114,10 @@
 {/snippet}
 
 {#snippet customCover()}
-    <div class={cn(coverBaseClass, 'flex flex-col bg-gradient-to-b from-transparent to-black/20')} style:background-color={coverColor}>
+    <div
+        class={cn(coverBaseClass, 'flex flex-col bg-gradient-to-b from-transparent to-black/20')}
+        style:background-color={coverColor}
+    >
         <div class="p-4">
             <h2 class="text-xl font-semibold leading-snug text-white md:text-sm">
                 {displayTitle}
@@ -157,7 +160,7 @@
                 type="button"
                 variant="ghost"
                 size="icon"
-                class="delete-icon absolute bottom-2 right-2 bg-background/90 text-foreground opacity-0 shadow-sm backdrop-blur-sm transition duration-200 hover:bg-background group-focus-within:opacity-100 group-hover:opacity-100 rounded-full"
+                class="delete-icon bg-background/90 text-foreground hover:bg-background absolute bottom-2 right-2 rounded-full opacity-0 shadow-sm backdrop-blur-sm transition duration-200 group-focus-within:opacity-100 group-hover:opacity-100"
                 aria-label={`删除《${displayTitle}》`}
                 title="删除书籍"
                 onclick={(event) => {
@@ -165,7 +168,7 @@
                     onDelete?.();
                 }}
             >
-                <Trash2 class="h-4 w-4 text-foreground" />
+                <Trash2 class="text-foreground h-4 w-4" />
             </Button>
         {/if}
     </div>

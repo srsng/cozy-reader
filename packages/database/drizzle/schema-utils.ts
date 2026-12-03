@@ -6,15 +6,12 @@
 import type { SQL } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
-
 /**
  * 检查是否是 SQL 对象
  */
 export function isSQLObject(value: any): value is SQL {
     return (
-        typeof value === 'object' &&
-        value !== null &&
-        ('sql' in value || 'queryChunks' in value)
+        typeof value === 'object' && value !== null && ('sql' in value || 'queryChunks' in value)
     );
 }
 
@@ -48,8 +45,6 @@ export function getDefaultValue<T>(column: {
     return column.default as T;
 }
 
-
-
 /**
  * 列定义对象的类型守卫
  */
@@ -64,7 +59,7 @@ function isColumnDefinition(obj: unknown): obj is { name: string } {
 
 /**
  * 从 Drizzle schema 表中提取所有列名（snake_case）
- * 
+ *
  * @param table Drizzle schema 表对象
  * @returns 所有列名的数组（snake_case）
  */
@@ -94,15 +89,15 @@ export function extractColumnNames<T extends SQLiteTable>(table: T): string[] {
 
 /**
  * 生成 allowedUpdateFields，排除不允许更新的字段
- * 
+ *
  * @param table Drizzle schema 表对象
  * @param excludeFields 要排除的字段列表（默认：id, created_at, updated_at, deleted_at）
  * @returns 允许更新的字段名数组（snake_case）
- * 
+ *
  * @example
  * ```typescript
  * import { books } from '../../../drizzle/books/schema';
- * 
+ *
  * const allowedFields = generateAllowedUpdateFields(books, [
  *     'id',
  *     'path',
@@ -117,5 +112,5 @@ export function generateAllowedUpdateFields<T extends SQLiteTable>(
     excludeFields: string[] = ['id', 'created_at', 'updated_at', 'deleted_at']
 ): string[] {
     const allColumns = extractColumnNames(table);
-    return allColumns.filter(col => !excludeFields.includes(col));
+    return allColumns.filter((col) => !excludeFields.includes(col));
 }

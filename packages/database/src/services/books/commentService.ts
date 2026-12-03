@@ -1,5 +1,13 @@
 // 类型导入
-import type { Comment, NewComment, CommentUpdate, CommentQueryOptions, CommentStatistics, BookCommentSummary, CommentType } from '../../core/types/books';
+import type {
+    Comment,
+    NewComment,
+    CommentUpdate,
+    CommentQueryOptions,
+    CommentStatistics,
+    BookCommentSummary,
+    CommentType
+} from '../../core/types/books';
 import type { DatabaseResult } from '../../core/types';
 
 // 值导入
@@ -16,7 +24,12 @@ import { BaseService } from '../BaseService';
  * 评论服务
  * 继承基础服务类，提供评论相关的 CRUD 操作（单例模式）
  */
-export class CommentService extends BaseService<Comment, NewComment, CommentUpdate, CommentQueryOptions> {
+export class CommentService extends BaseService<
+    Comment,
+    NewComment,
+    CommentUpdate,
+    CommentQueryOptions
+> {
     private static instance: CommentService;
 
     /**
@@ -28,13 +41,17 @@ export class CommentService extends BaseService<Comment, NewComment, CommentUpda
             tableName: 'comments',
             defaultSortField: 'created_at',
             sortFieldMap: {
-                'createdAt': 'created_at',
-                'updatedAt': 'updated_at',
-                'commentType': 'comment_type'
+                createdAt: 'created_at',
+                updatedAt: 'updated_at',
+                commentType: 'comment_type'
             },
             allowedUpdateFields: commentsAllowedUpdateFields,
             jsonFields: [
-                { fieldName: 'position_info', defaultValue: COMMENTS_DEFAULTS.positionInfo, nullable: true },
+                {
+                    fieldName: 'position_info',
+                    defaultValue: COMMENTS_DEFAULTS.positionInfo,
+                    nullable: true
+                },
                 { fieldName: 'tags', defaultValue: COMMENTS_DEFAULTS.tags, nullable: false }
             ]
         });
@@ -58,7 +75,10 @@ export class CommentService extends BaseService<Comment, NewComment, CommentUpda
      * @param includeDeleted 是否包含已删除记录，默认 false
      * @returns 评论记录
      */
-    static async getById(id: number, includeDeleted: boolean = false): Promise<DatabaseResult<Comment>> {
+    static async getById(
+        id: number,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<Comment>> {
         return CommentService.getInstance().getById(id, includeDeleted);
     }
 
@@ -87,7 +107,10 @@ export class CommentService extends BaseService<Comment, NewComment, CommentUpda
      * @param includeDeleted 是否包含已删除记录，默认 false
      * @returns 评论列表
      */
-    static async list(options?: CommentQueryOptions, includeDeleted: boolean = false): Promise<DatabaseResult<Comment[]>> {
+    static async list(
+        options?: CommentQueryOptions,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<Comment[]>> {
         return CommentService.getInstance().list(options, includeDeleted);
     }
 
@@ -97,7 +120,10 @@ export class CommentService extends BaseService<Comment, NewComment, CommentUpda
      * @param includeDeleted 是否包含已删除记录，默认 false
      * @returns 总数
      */
-    static async getCount(options?: CommentQueryOptions, includeDeleted: boolean = false): Promise<DatabaseResult<number>> {
+    static async getCount(
+        options?: CommentQueryOptions,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<number>> {
         return CommentService.getInstance().getCount(options, includeDeleted);
     }
 
@@ -175,7 +201,11 @@ export class CommentService extends BaseService<Comment, NewComment, CommentUpda
 
         // 搜索条件
         if (options?.search) {
-            const searchCondition = buildSearchCondition(options.search, ['content', 'selected_text'], escapeLikeQuery);
+            const searchCondition = buildSearchCondition(
+                options.search,
+                ['content', 'selected_text'],
+                escapeLikeQuery
+            );
             if (searchCondition.condition) {
                 conditions.push(searchCondition.condition);
                 params.push(...searchCondition.params);
@@ -234,8 +264,12 @@ export class CommentService extends BaseService<Comment, NewComment, CommentUpda
                 input.selectedText || null,
                 input.color || COMMENTS_DEFAULTS.color,
                 serializeJSON(tags),
-                input.isPrivate !== undefined ? (input.isPrivate ? 1 : 0) : COMMENTS_DEFAULTS.isPrivate,
-                input.externalId || COMMENTS_DEFAULTS.externalId,
+                input.isPrivate !== undefined
+                    ? input.isPrivate
+                        ? 1
+                        : 0
+                    : COMMENTS_DEFAULTS.isPrivate,
+                input.externalId || COMMENTS_DEFAULTS.externalId
             ]
         };
     }
@@ -380,7 +414,7 @@ export class CommentService extends BaseService<Comment, NewComment, CommentUpda
             const data: CommentStatistics = {
                 totalComments,
                 byType,
-                byBook: byBookStats.map(stat => ({ bookId: stat.book_id, count: stat.count }))
+                byBook: byBookStats.map((stat) => ({ bookId: stat.book_id, count: stat.count }))
             };
             return { success: true, data };
         } catch (error) {
@@ -398,10 +432,12 @@ export class CommentService extends BaseService<Comment, NewComment, CommentUpda
             const db = await BaseService.getDatabase(this.config.databaseName);
             const softDeleteCondition = this.buildSoftDeleteWhere(false);
 
-            const result = await executeSelect<{
-                comment_type: CommentType;
-                count: number;
-            }[]>(
+            const result = await executeSelect<
+                {
+                    comment_type: CommentType;
+                    count: number;
+                }[]
+            >(
                 db,
                 this.config.databaseName,
                 `SELECT comment_type, COUNT(*) as count FROM ${this.config.tableName} WHERE book_id = ? AND ${softDeleteCondition} GROUP BY comment_type`,

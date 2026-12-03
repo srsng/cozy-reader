@@ -290,10 +290,7 @@
         removeStyleProperties(element, properties);
     }
 
-    export function removeStyleProperties(
-        element: HTMLElement | null,
-        properties: string[]
-    ): void {
+    export function removeStyleProperties(element: HTMLElement | null, properties: string[]): void {
         if (!element || !element.style) return;
         properties.forEach((property) => {
             element.style.removeProperty(property);

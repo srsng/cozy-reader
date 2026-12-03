@@ -363,7 +363,11 @@ class Parser {
             return token.value;
         }
 
-        if (token.value === 'not' && this.peek().type === 'operator' && this.peek().value === 'in') {
+        if (
+            token.value === 'not' &&
+            this.peek().type === 'operator' &&
+            this.peek().value === 'in'
+        ) {
             this.index += 2;
             return 'not in';
         }
@@ -412,7 +416,12 @@ function evaluateNode(node: ExpressionNode, context: ContextKeySnapshot): Litera
         case 'not':
             return !toBoolean(evaluateNode(node.expression, context));
         case 'binary':
-            return evaluateBinary(node.operator, evaluateNode(node.left, context), node.right, context);
+            return evaluateBinary(
+                node.operator,
+                evaluateNode(node.left, context),
+                node.right,
+                context
+            );
     }
 }
 
@@ -490,7 +499,11 @@ function containsContextValue(container: LiteralValue, value: LiteralValue): boo
 }
 
 /** 执行数值比较。 */
-function compareNumbers(operator: BinaryOperator, left: LiteralValue, right: LiteralValue): boolean {
+function compareNumbers(
+    operator: BinaryOperator,
+    left: LiteralValue,
+    right: LiteralValue
+): boolean {
     if (typeof left !== 'number' || typeof right !== 'number') return false;
 
     switch (operator) {
@@ -656,12 +669,21 @@ function parseKeywordLiteral(value: string): ContextKeyPrimitiveValue {
 
 /** 判断值是否为 context primitive。 */
 function isPrimitiveValue(value: LiteralValue): value is ContextKeyPrimitiveValue {
-    return value === null || value === undefined || ['boolean', 'number', 'string'].includes(typeof value);
+    return (
+        value === null ||
+        value === undefined ||
+        ['boolean', 'number', 'string'].includes(typeof value)
+    );
 }
 
 /** 判断值是否为 context object。 */
 function isContextObjectValue(value: LiteralValue): value is ContextKeyObjectValue {
-    return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && !(value instanceof RegExp);
+    return (
+        Boolean(value) &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        !(value instanceof RegExp)
+    );
 }
 
 /** 判断操作符是否为等值比较。 */
@@ -671,7 +693,10 @@ function isEqualityOperator(operator: BinaryOperator): boolean {
 
 /** 判断当前位置是否开始数字字面量。 */
 function isNumberStart(expression: string, index: number): boolean {
-    return /[0-9]/.test(expression[index]) || (expression[index] === '-' && /[0-9]/.test(expression[index + 1]));
+    return (
+        /[0-9]/.test(expression[index]) ||
+        (expression[index] === '-' && /[0-9]/.test(expression[index + 1]))
+    );
 }
 
 /** 判断字符是否可作为标识符首字符。 */

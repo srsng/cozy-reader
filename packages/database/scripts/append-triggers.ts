@@ -16,20 +16,22 @@ function extractSQL(sqlObj: any): string {
     if (typeof sqlObj === 'string') {
         rawSQL = sqlObj.trim();
     } else if (sqlObj.queryChunks && Array.isArray(sqlObj.queryChunks)) {
-        const result = sqlObj.queryChunks.map((chunk: any) => {
-            // 如果 chunk 本身就是字符串，直接返回
-            if (typeof chunk === 'string') {
-                return chunk;
-            }
-            // 如果 chunk 有 value 属性
-            if (chunk.value) {
-                if (Array.isArray(chunk.value)) {
-                    return chunk.value.join('');
+        const result = sqlObj.queryChunks
+            .map((chunk: any) => {
+                // 如果 chunk 本身就是字符串，直接返回
+                if (typeof chunk === 'string') {
+                    return chunk;
                 }
-                return String(chunk.value);
-            }
-            return '';
-        }).join('');
+                // 如果 chunk 有 value 属性
+                if (chunk.value) {
+                    if (Array.isArray(chunk.value)) {
+                        return chunk.value.join('');
+                    }
+                    return String(chunk.value);
+                }
+                return '';
+            })
+            .join('');
         rawSQL = result.trim();
     } else {
         rawSQL = String(sqlObj).trim();
@@ -67,8 +69,28 @@ function extractTriggerName(sql: string): string | null {
  * 返回一个 Map，key 是触发器名称，value 是完整的触发器信息（包括 marker、SQL 内容和位置）
  * 如果 marker 之前有 DROP 语句，也会一起提取
  */
-function extractExistingTriggers(migrationContent: string): Map<string, { marker: string; sql: string; startIndex: number; endIndex: number; tableName: string; hasDropStatement: boolean }> {
-    const triggers = new Map<string, { marker: string; sql: string; startIndex: number; endIndex: number; tableName: string; hasDropStatement: boolean }>();
+function extractExistingTriggers(migrationContent: string): Map<
+    string,
+    {
+        marker: string;
+        sql: string;
+        startIndex: number;
+        endIndex: number;
+        tableName: string;
+        hasDropStatement: boolean;
+    }
+> {
+    const triggers = new Map<
+        string,
+        {
+            marker: string;
+            sql: string;
+            startIndex: number;
+            endIndex: number;
+            tableName: string;
+            hasDropStatement: boolean;
+        }
+    >();
 
     // 匹配 marker 和对应的 CREATE TRIGGER 语句
     const markerRegex = /-- @trigger: (\w+)/g;
@@ -90,11 +112,16 @@ function extractExistingTriggers(migrationContent: string): Map<string, { marker
 
             // 检查 marker 之前是否有 DROP 语句
             const beforeMarker = migrationContent.substring(0, markerStart);
-            const dropPattern = new RegExp(`DROP\\s+TRIGGER\\s+IF\\s+EXISTS\\s+${triggerName}\\s*;`, 'i');
+            const dropPattern = new RegExp(
+                `DROP\\s+TRIGGER\\s+IF\\s+EXISTS\\s+${triggerName}\\s*;`,
+                'i'
+            );
             const hasDropStatement = dropPattern.test(beforeMarker);
 
             // 尝试提取表名（从注释中）
-            const tableNameMatch = migrationContent.substring(markerStart, triggerStart).match(/-- (\w+)\s+表触发器/);
+            const tableNameMatch = migrationContent
+                .substring(markerStart, triggerStart)
+                .match(/-- (\w+)\s+表触发器/);
             const tableName = tableNameMatch ? tableNameMatch[1] : 'unknown';
 
             triggers.set(triggerName, {
@@ -118,14 +145,14 @@ function extractExistingTriggers(migrationContent: string): Map<string, { marker
 function normalizeTriggerSQL(sql: string): string {
     return sql
         .split('\n')
-        .map(line => line.trim())
-        .filter(line => {
+        .map((line) => line.trim())
+        .filter((line) => {
             // 移除空行和注释行
             return line && !line.startsWith('--');
         })
         .join(' ')
-        .replace(/\s+/g, ' ')  // 将多个空白字符替换为单个空格
-        .replace(/IF NOT EXISTS/g, '')  // 移除 IF NOT EXISTS（不影响功能）
+        .replace(/\s+/g, ' ') // 将多个空白字符替换为单个空格
+        .replace(/IF NOT EXISTS/g, '') // 移除 IF NOT EXISTS（不影响功能）
         .trim()
         .toLowerCase();
 }
@@ -139,11 +166,11 @@ async function appendTriggersToMigration(dbName: string) {
 
     try {
         const files = readdirSync(migrationsDir)
-            .filter(file => file.endsWith('.sql') && file.match(/^\d+_/))
-            .map(file => ({
+            .filter((file) => file.endsWith('.sql') && file.match(/^\d+_/))
+            .map((file) => ({
                 name: file,
                 path: join(migrationsDir, file),
-                version: parseInt(file.match(/^(\d+)_/)?.[1] || '0', 10),
+                version: parseInt(file.match(/^(\d+)_/)?.[1] || '0', 10)
             }))
             .sort((a, b) => b.version - a.version);
 
@@ -177,8 +204,22 @@ async function appendTriggersToMigration(dbName: string) {
         const existingTriggers = extractExistingTriggers(migrationContent);
 
         // 5. 处理每个触发器：检查是否需要添加或更新
-        const triggersToAdd: Array<{ name: string; sql: string; marker: string; tableName: string }> = [];
-        const triggersToUpdate: Array<{ name: string; oldSql: string; newSql: string; marker: string; tableName: string; startIndex: number; endIndex: number; hasDropStatement: boolean }> = [];
+        const triggersToAdd: Array<{
+            name: string;
+            sql: string;
+            marker: string;
+            tableName: string;
+        }> = [];
+        const triggersToUpdate: Array<{
+            name: string;
+            oldSql: string;
+            newSql: string;
+            marker: string;
+            tableName: string;
+            startIndex: number;
+            endIndex: number;
+            hasDropStatement: boolean;
+        }> = [];
 
         for (const [tableName, triggerSQL] of Object.entries(triggersConfig.triggers)) {
             const sql = extractSQL(triggerSQL);
@@ -189,7 +230,9 @@ async function appendTriggersToMigration(dbName: string) {
             // 提取触发器名称
             const triggerName = extractTriggerName(sql);
             if (!triggerName) {
-                console.warn(`Warning: Could not extract trigger name from ${tableName} triggers, skipping...`);
+                console.warn(
+                    `Warning: Could not extract trigger name from ${tableName} triggers, skipping...`
+                );
                 continue;
             }
 
@@ -252,13 +295,17 @@ async function appendTriggersToMigration(dbName: string) {
             if (update.hasDropStatement) {
                 // 如果已有 DROP 语句，找到 DROP 语句的开始位置
                 const beforeMarkerContent = updatedContent.substring(0, update.startIndex);
-                const dropPattern = new RegExp(`DROP\\s+TRIGGER\\s+IF\\s+EXISTS\\s+${update.name}\\s*;`, 'i');
+                const dropPattern = new RegExp(
+                    `DROP\\s+TRIGGER\\s+IF\\s+EXISTS\\s+${update.name}\\s*;`,
+                    'i'
+                );
                 const dropMatch = beforeMarkerContent.match(dropPattern);
                 if (dropMatch && dropMatch.index !== undefined) {
                     // 找到 DROP 语句前的换行位置
                     const beforeDrop = beforeMarkerContent.substring(0, dropMatch.index);
                     const newlineBeforeDrop = beforeDrop.lastIndexOf('\n');
-                    actualStartIndex = newlineBeforeDrop >= 0 ? newlineBeforeDrop + 1 : dropMatch.index;
+                    actualStartIndex =
+                        newlineBeforeDrop >= 0 ? newlineBeforeDrop + 1 : dropMatch.index;
                 }
             }
 
@@ -277,7 +324,12 @@ async function appendTriggersToMigration(dbName: string) {
 
             if (normalizedAfterTrigger.length > 0) {
                 // 如果还有内容（下一个触发器），添加两个换行用于分隔组
-                updatedContent = normalizedBeforeTrigger + '\n\n' + newTriggerContent + '\n\n' + normalizedAfterTrigger;
+                updatedContent =
+                    normalizedBeforeTrigger +
+                    '\n\n' +
+                    newTriggerContent +
+                    '\n\n' +
+                    normalizedAfterTrigger;
             } else {
                 // 如果没有内容，不添加换行
                 updatedContent = normalizedBeforeTrigger + '\n\n' + newTriggerContent;
@@ -286,13 +338,15 @@ async function appendTriggersToMigration(dbName: string) {
 
         // 7.2 生成新的触发器 SQL
         // 格式：marker + 表注释 + DROP + CREATE（DROP 和 CREATE 之间只有一个换行）
-        const newTriggersBlock = triggersToAdd.map(t => {
-            const triggerName = extractTriggerName(t.sql);
-            if (!triggerName) {
-                return `${t.marker}\n-- ${t.tableName} 表触发器\n${t.sql}`;
-            }
-            return `${t.marker}\n-- ${t.tableName} 表触发器\nDROP TRIGGER IF EXISTS ${triggerName};\n${t.sql}`;
-        }).join('\n\n');
+        const newTriggersBlock = triggersToAdd
+            .map((t) => {
+                const triggerName = extractTriggerName(t.sql);
+                if (!triggerName) {
+                    return `${t.marker}\n-- ${t.tableName} 表触发器\n${t.sql}`;
+                }
+                return `${t.marker}\n-- ${t.tableName} 表触发器\nDROP TRIGGER IF EXISTS ${triggerName};\n${t.sql}`;
+            })
+            .join('\n\n');
 
         // 7.3 处理触发器部分
         const TRIGGER_SECTION_MARKER = '-- 触发器（自动追加）';
@@ -332,7 +386,8 @@ async function appendTriggersToMigration(dbName: string) {
                 const beforeSeparator = beforeMarker.substring(0, firstSeparatorIndex);
                 const newlineBeforeSeparator = beforeSeparator.lastIndexOf('\n');
                 // 从换行之后开始，这样分隔符会被完全替换
-                actualSectionStart = newlineBeforeSeparator >= 0 ? newlineBeforeSeparator + 1 : firstSeparatorIndex;
+                actualSectionStart =
+                    newlineBeforeSeparator >= 0 ? newlineBeforeSeparator + 1 : firstSeparatorIndex;
                 needsSeparatorBefore = false; // 分隔符会被替换，不需要添加
             } else {
                 // 没有找到分隔符，从 marker 之前开始
@@ -351,27 +406,42 @@ async function appendTriggersToMigration(dbName: string) {
             const afterTriggerSection = updatedContent.substring(triggerSectionEnd);
 
             // 提取现有的触发器内容（跳过 marker 和后面的分隔符）
-            const triggerSectionContent = updatedContent.substring(triggerSectionStart, triggerSectionEnd);
-            const triggerContentMatch = triggerSectionContent.match(/-- 触发器（自动追加）\s*\n-- =+.*?=+\s*\n(.*)$/s);
+            const triggerSectionContent = updatedContent.substring(
+                triggerSectionStart,
+                triggerSectionEnd
+            );
+            const triggerContentMatch = triggerSectionContent.match(
+                /-- 触发器（自动追加）\s*\n-- =+.*?=+\s*\n(.*)$/s
+            );
             const existingTriggerContent = triggerContentMatch ? triggerContentMatch[1].trim() : '';
 
             // 构建新的触发器部分
             let newTriggerSection = '';
             if (needsSeparatorBefore) {
                 // 需要添加分隔符
-                const needsNewline = beforeTriggers.trimEnd().length > 0 && !beforeTriggers.trimEnd().endsWith('--> statement-breakpoint');
-                newTriggerSection = (needsNewline ? '\n\n' : '') + `-- ============================================\n${TRIGGER_SECTION_MARKER}\n-- ============================================\n\n`;
+                const needsNewline =
+                    beforeTriggers.trimEnd().length > 0 &&
+                    !beforeTriggers.trimEnd().endsWith('--> statement-breakpoint');
+                newTriggerSection =
+                    (needsNewline ? '\n\n' : '') +
+                    `-- ============================================\n${TRIGGER_SECTION_MARKER}\n-- ============================================\n\n`;
             } else {
                 // 不需要添加分隔符（分隔符会被替换）
                 // 检查 beforeTriggers 末尾是否需要换行
-                const needsNewline = beforeTriggers.trimEnd().length > 0 && !beforeTriggers.trimEnd().endsWith('--> statement-breakpoint');
-                newTriggerSection = (needsNewline ? '\n' : '') + `-- ============================================\n${TRIGGER_SECTION_MARKER}\n-- ============================================\n\n`;
+                const needsNewline =
+                    beforeTriggers.trimEnd().length > 0 &&
+                    !beforeTriggers.trimEnd().endsWith('--> statement-breakpoint');
+                newTriggerSection =
+                    (needsNewline ? '\n' : '') +
+                    `-- ============================================\n${TRIGGER_SECTION_MARKER}\n-- ============================================\n\n`;
             }
 
             // 添加现有触发器内容
             if (existingTriggerContent) {
                 // 规范化现有内容：移除首尾的所有空白和换行
-                const normalizedExistingContent = existingTriggerContent.replace(/^[\s\n\r]+/, '').replace(/[\s\n\r]+$/, '');
+                const normalizedExistingContent = existingTriggerContent
+                    .replace(/^[\s\n\r]+/, '')
+                    .replace(/[\s\n\r]+$/, '');
                 newTriggerSection += normalizedExistingContent;
                 if (newTriggersBlock) {
                     // 触发器组之间用两个换行分隔
@@ -382,17 +452,22 @@ async function appendTriggersToMigration(dbName: string) {
                 newTriggerSection += newTriggersBlock;
             }
 
-            completeSQL = beforeTriggers + newTriggerSection + (afterTriggerSection ? '\n' + afterTriggerSection : '');
+            completeSQL =
+                beforeTriggers +
+                newTriggerSection +
+                (afterTriggerSection ? '\n' + afterTriggerSection : '');
         } else {
             // 没有触发器部分，创建新的触发器部分
             let triggersSection = `\n\n-- ============================================\n${TRIGGER_SECTION_MARKER}\n-- ============================================\n\n`;
 
             // 添加更新的触发器（每个触发器组首尾无换行）
             if (triggersToUpdate.length > 0) {
-                const updatedTriggersBlock = triggersToUpdate.map(u => {
-                    const cleanNewSql = u.newSql.trimEnd();
-                    return `${u.marker}\n-- ${u.tableName} 表触发器\nDROP TRIGGER IF EXISTS ${u.name};\n${cleanNewSql}`;
-                }).join('\n\n');
+                const updatedTriggersBlock = triggersToUpdate
+                    .map((u) => {
+                        const cleanNewSql = u.newSql.trimEnd();
+                        return `${u.marker}\n-- ${u.tableName} 表触发器\nDROP TRIGGER IF EXISTS ${u.name};\n${cleanNewSql}`;
+                    })
+                    .join('\n\n');
                 triggersSection += updatedTriggersBlock;
                 if (newTriggersBlock) {
                     // 触发器组之间用两个换行分隔
@@ -432,4 +507,3 @@ if (!dbName) {
 }
 
 appendTriggersToMigration(dbName).catch(console.error);
-

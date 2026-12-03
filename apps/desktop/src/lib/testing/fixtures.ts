@@ -4,7 +4,11 @@ import { CommandRouter, CommandService } from '$lib/interaction/kernel/commands'
 import type { CommandContext } from '$lib/interaction/contributions';
 import { createDefaultAppContributions } from '$lib/interaction/contributions';
 import type { InteractionBuilder, InteractionContribution } from '$lib/interaction/contributions';
-import { ContextKey, ContextKeyService, type ContextKeySnapshot } from '$lib/interaction/kernel/context';
+import {
+    ContextKey,
+    ContextKeyService,
+    type ContextKeySnapshot
+} from '$lib/interaction/kernel/context';
 import { KeybindingManager } from '$lib/interaction/kernel/keybindings';
 import { MenuService } from '$lib/interaction/kernel/menus';
 import type { UserSettings } from '$lib/settings/user-settings';

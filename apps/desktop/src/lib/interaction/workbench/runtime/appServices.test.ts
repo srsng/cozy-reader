@@ -191,7 +191,10 @@ describe('createAppServices', () => {
         });
 
         try {
-            const scopeDisposable = services.runtime.registerCommandScope('panel', () => scopedContext);
+            const scopeDisposable = services.runtime.registerCommandScope(
+                'panel',
+                () => scopedContext
+            );
             const contributionDisposable = services.runtime.registerContribution(
                 defineInteractionContribution({
                     id: 'panel.test',

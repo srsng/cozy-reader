@@ -16,7 +16,7 @@ export const BOOKS_DEFAULTS = {
     totalCharacters: getDefaultValue(books.totalCharacters) ?? 0,
     readCharacters: getDefaultValue(books.readCharacters) ?? 0,
     readingTime: getDefaultValue(books.readingTime) ?? 0,
-    fileSize: getDefaultValue(books.fileSize) ?? 0,
+    fileSize: getDefaultValue(books.fileSize) ?? 0
 } as const;
 
 /**
@@ -29,7 +29,7 @@ export const COMMENTS_DEFAULTS = {
     // isPrivate 使用 SQL 表达式 sql`1`，需要手动处理
     isPrivate: 1, // SQLite boolean: 1 = true
     positionInfo: getDefaultValue(comments.positionInfo) ?? null,
-    externalId: getDefaultValue(comments.externalId) ?? null,
+    externalId: getDefaultValue(comments.externalId) ?? null
 } as const;
 
 /**
@@ -39,6 +39,5 @@ export const READING_SESSIONS_DEFAULTS = {
     startProgress: getDefaultValue(readingSessions.startProgress) ?? null,
     endProgress: getDefaultValue(readingSessions.endProgress) ?? null,
     duration: getDefaultValue(readingSessions.duration) ?? 0,
-    charactersRead: getDefaultValue(readingSessions.charactersRead) ?? 0,
+    charactersRead: getDefaultValue(readingSessions.charactersRead) ?? 0
 } as const;
-

@@ -7,10 +7,10 @@ import { safeValidateRecord } from '../validation';
 
 /**
  * 验证字符串是否为有效的 JSON
- * 
+ *
  * @param str 要验证的字符串
  * @returns 是否为有效的 JSON
- * 
+ *
  * 虽然规范中NULL是有效的JSON (`JSON.parse(null)===null`), 但这里不认为NULL是有效的JSON。
  */
 export function isValidJSON(str: string): boolean {
@@ -37,7 +37,9 @@ export function serializeJSON(value: unknown): string | null {
     try {
         return JSON.stringify(value);
     } catch (error) {
-        throw new Error(`Failed to serialize JSON: ${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(
+            `Failed to serialize JSON: ${error instanceof Error ? error.message : String(error)}`
+        );
     }
 }
 
@@ -70,4 +72,3 @@ export function deserializeJSON<T>(
         return defaultValue;
     }
 }
-

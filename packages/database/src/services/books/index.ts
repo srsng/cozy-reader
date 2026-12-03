@@ -5,4 +5,4 @@
 export { BookService } from './bookService';
 export { CommentService } from './commentService';
 export { ReadingSessionService } from './readingSessionService';
-export * from './bookFormat'
+export * from './bookFormat';

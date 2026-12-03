@@ -129,9 +129,7 @@ export function resolveMarkdownImageSource(href: string, mdSrcPath: string): str
 
     const separator = getPreferredSeparator(mdSrcPath, src);
     const markdownDirectoryPath = getDirectoryPath(mdSrcPath.trim(), separator);
-    const joinedPath = markdownDirectoryPath
-        ? `${markdownDirectoryPath}${separator}${src}`
-        : src;
+    const joinedPath = markdownDirectoryPath ? `${markdownDirectoryPath}${separator}${src}` : src;
 
     return normalizeLocalPath(joinedPath, separator);
 }

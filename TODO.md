@@ -111,19 +111,19 @@
 - [x] md支持渲染数学公式
 - [x] 增强md：table等组件（typography/table.svelte + renderers 18 类 + MarkdownContent 递归渲染已实现）
 - [ ] md渲染优化（人工测试发现，基准样例见 tests/reader/markdown-rendering-sample.md）
-  - [ ] 徽标链接渲染优化（badge 图链，如 `[![alt](img)](url)`：link.svelte 的 LinkIcon 前缀图标与 underline 样式不适合徽标场景）
-  - [ ] md内嵌视频默认不播放（html.svelte 直接 `{@html raw}`，`<video autoplay>` 会立即播放；需默认暂停/点击播放）
-  - [ ] details/summary支持优化（现走 html.svelte 原样渲染，无样式与交互适配）
-  - [ ] 多个连续html块仅单个换行分隔时，marked 合并成一个 html token/代码块（期望各自独立渲染；需在 tokenizer 或预处理层处理）
+    - [ ] 徽标链接渲染优化（badge 图链，如 `[![alt](img)](url)`：link.svelte 的 LinkIcon 前缀图标与 underline 样式不适合徽标场景）
+    - [ ] md内嵌视频默认不播放（html.svelte 直接 `{@html raw}`，`<video autoplay>` 会立即播放；需默认暂停/点击播放）
+    - [ ] details/summary支持优化（现走 html.svelte 原样渲染，无样式与交互适配）
+    - [ ] 多个连续html块仅单个换行分隔时，marked 合并成一个 html token/代码块（期望各自独立渲染；需在 tokenizer 或预处理层处理）
 - [x] 书籍drag添加到书架
-  - [x] 支持批量添加
+    - [x] 支持批量添加
 - [x] 找出dev时老是莫名无响应 ( 似乎是 最大化就触发)
 - [x] 给背景图添加：internal标注字段，创建时间
 - [ ] 实现内置背景图(资源附加问题，可能直接把图片放public就实现了？)
 - [ ] 给titlebar等添加几种状态，如apptitle（常规状态）、header（固定在顶部）、hide（完全隐藏）、slide（平时隐藏，鼠标靠近滑出来）
 - [x] 透明
-  - [x] 窗口透明
-  - [x] 背景图透明
+    - [x] 窗口透明
+    - [x] 背景图透明
 - [ ] 修复上层overlay失效问题
 - [x] 修复背景层overlay坏掉了的问题
 - [ ] 优化背景图片设置相关代码：runtime/BackgroundRuntime.svelte（原 background-action 已重构移除）、+layout.svelte 渲染 BackgroundRuntime 的初始化/更改/响应链路
@@ -140,40 +140,40 @@
 - [x] 集中管理window相关修改应用
 - [x] 主题背景图支持
 - [x] 背景图可以自定义与某一主题绑定
-  - [ ] 优化主题与背景图之间的关系(好抽象)
+    - [ ] 优化主题与背景图之间的关系(好抽象)
 - [ ] 背景图设置页面 图片列表 动画格格不入——还是给Card——已封装组件添加动画的问题
 - [ ] Pony主题（8 个角色 css 均为 0 字节空壳，applyPonyName 是 console.log 桩；设置项可选但选了无效果）
 - [x] 深色模式下按钮hover效果尤其是close window按钮不佳，destructive颜色没有
 - [ ] 尺寸/大小过渡动画
-  - [ ] 优化主题数据编辑区高度变化动画（载体已迁移：deprecated/theme.svelte 已删除，现由 settings-registry theme.config 组 + SettingsGroup 承载）
-  - => 新思路：新增元素时，scale+slide过渡，挤压父元素尺寸
+    - [ ] 优化主题数据编辑区高度变化动画（载体已迁移：deprecated/theme.svelte 已删除，现由 settings-registry theme.config 组 + SettingsGroup 承载）
+    - => 新思路：新增元素时，scale+slide过渡，挤压父元素尺寸
 - [ ] review 自定义titlebar配置页及相关组件的代码
-  - src/lib/components/layout/{AppTitleBar,ConfigurableBar,BarSection,BarButton}.svelte + titlebarContributions.ts（原 layout/custom/* 与 ButtonTypeSelector.svelte 已删除）
-  - src/lib/components/forms/bar/*
-  - src/routes/settings/bar-config/+page.svelte
-  - [ ] 支持多webview-window，记得在app state中添加window列表以管理
-  - [ ] 支持多tab tablist-warper manager
+    - src/lib/components/layout/{AppTitleBar,ConfigurableBar,BarSection,BarButton}.svelte + titlebarContributions.ts（原 layout/custom/\* 与 ButtonTypeSelector.svelte 已删除）
+    - src/lib/components/forms/bar/\*
+    - src/routes/settings/bar-config/+page.svelte
+    - [ ] 支持多webview-window，记得在app state中添加window列表以管理
+    - [ ] 支持多tab tablist-warper manager
 - [x] 数据库版本管理（drizzle journal → codegen 按版本生成 Migration → tauri-plugin-sql add_migrations 全链路已实装；目前仅 0000 一个版本，多版本升级路径待实际行使）
 - [ ] CI/CD构建
-  - [x] CI 检查流水线（.github/workflows/ci.yml：web job 跑 test/check:desktop/check:database，rust job 跑 cargo check 数据库两 crate；prettier 步骤暂 continue-on-error 待格式统一后移除）
-  - [ ] CI 补 cozy-reader crate check（需前端 build 产物或缓存方案；tauri generate_context 要求 frontendDist 存在）
-  - [ ] CD 发布构建
-  - [ ] 支持绿色版
-- [ ] 统一格式化既有漂移文件（prettier --check 余 94 个真实源码/文档；pnpm format 后移除 CI prettier 步骤的 continue-on-error）
+    - [x] CI 检查流水线（.github/workflows/ci.yml：web job 跑 test/check:desktop/check:database/prettier，rust job 跑 cargo check 数据库两 crate）
+    - [ ] CI 补 cozy-reader crate check（需前端 build 产物或缓存方案；tauri generate_context 要求 frontendDist 存在）
+    - [ ] CD 发布构建
+    - [ ] 支持绿色版
+- [x] 统一格式化既有漂移文件（94 个已 prettier --write，全仓 check 归零；CI prettier 步骤已转为阻塞）
 
 ## super hard
 
 - [ ] 将仓库改为[turborepo](https://turborepo.com/)模式
-  - [ ] 了解turborepo管理方式
-  - [x] 将 foliate.js 作为submodule添加到仓库（已完成，指向 srsng/foliate-js fork；此项独立于 turborepo 改造）
+    - [ ] 了解turborepo管理方式
+    - [x] 将 foliate.js 作为submodule添加到仓库（已完成，指向 srsng/foliate-js fork；此项独立于 turborepo 改造）
 
-  - [ ] 考虑 djvu.js kthoom villain.js（pdf.js 已集成：foliate-js/pdf.js + vendor/pdfjs + document.ts makePDF）
+    - [ ] 考虑 djvu.js kthoom villain.js（pdf.js 已集成：foliate-js/pdf.js + vendor/pdfjs + document.ts makePDF）
 
-  - [ ] 将旧项目的 icon相关功能、fastlink项目作为crate一部分
-    - [ ] 重构icon相关功能作为一个crate
-    - [ ] 重构fastlink项目
+    - [ ] 将旧项目的 icon相关功能、fastlink项目作为crate一部分
+        - [ ] 重构icon相关功能作为一个crate
+        - [ ] 重构fastlink项目
 
-  - [ ] ...
+    - [ ] ...
 
 ## 平台特定
 

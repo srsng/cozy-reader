@@ -16,7 +16,7 @@ export const SUPPORTED_BOOK_FORMATS = [
     'fbz'
 ] as const;
 
-export type BookFormat = typeof SUPPORTED_BOOK_FORMATS[number];
+export type BookFormat = (typeof SUPPORTED_BOOK_FORMATS)[number];
 
 /**
  * 类型守卫：检查字符串是否为有效的 BookFormat
@@ -70,4 +70,3 @@ export function extractTitleFromPath(filepath: string): string {
     parts.pop();
     return parts.join('.') || fileName; // 如果没有扩展名，返回原文件名
 }
-

@@ -179,11 +179,17 @@
                                         onDelete={() => handleDeleteBook(book)}
                                     />
                                     <div class="min-w-0 px-1">
-                                        <h2 class="line-clamp-2 text-sm font-medium leading-snug text-foreground" title={displayTitle}>
+                                        <h2
+                                            class="text-foreground line-clamp-2 text-sm font-medium leading-snug"
+                                            title={displayTitle}
+                                        >
                                             {displayTitle}
                                         </h2>
                                         {#if displayAuthor}
-                                            <p class="line-clamp-1 text-xs leading-snug text-muted-foreground" title={displayAuthor}>
+                                            <p
+                                                class="text-muted-foreground line-clamp-1 text-xs leading-snug"
+                                                title={displayAuthor}
+                                            >
                                                 {displayAuthor}
                                             </p>
                                         {/if}
@@ -234,7 +240,8 @@
                                     {#each invalidFiles as file}
                                         <div class="flex items-center gap-2 text-sm">
                                             <FileText class="text-primary h-4 w-4 flex-shrink-0" />
-                                            <span class="truncate">{file.split(/[\\/]/).pop()}</span>
+                                            <span class="truncate">{file.split(/[\\/]/).pop()}</span
+                                            >
                                         </div>
                                     {/each}
                                 </div>

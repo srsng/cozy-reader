@@ -9,7 +9,7 @@
     type Props = ({ type: 'init'; tokens: MarkdownToken[] } | MarkdownToken) & {
         mdSrcPath: string;
     };
-    
+
     type MarkdownRenderer = Component<Record<string, unknown>>;
 </script>
 

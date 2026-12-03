@@ -1,7 +1,13 @@
 import { books, readingSessions, comments } from '../../../drizzle/books/schema';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 
-import type { BookStatus, CommentType, StorageType, ReadingProgress, PositionInfo } from '../../../drizzle/books/schema';
+import type {
+    BookStatus,
+    CommentType,
+    StorageType,
+    ReadingProgress,
+    PositionInfo
+} from '../../../drizzle/books/schema';
 
 export type { BookStatus, CommentType, StorageType, ReadingProgress, PositionInfo };
 

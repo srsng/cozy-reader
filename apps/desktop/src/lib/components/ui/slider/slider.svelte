@@ -21,7 +21,7 @@ get along, so we shut typescript up by casting `value` to `never`.
     data-slot="slider"
     {orientation}
     class={cn(
-        'data-[orientation=vertical]:min-h-40 data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col relative flex w-full touch-none select-none items-center',
+        'relative flex w-full touch-none select-none items-center data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-40 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col data-[disabled]:opacity-50',
         className
     )}
     {...restProps}
@@ -31,13 +31,13 @@ get along, so we shut typescript up by casting `value` to `never`.
             data-slot="slider-track"
             data-orientation={orientation}
             class={cn(
-                'bg-muted data-[orientation=horizontal]:h-1 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1 relative grow overflow-hidden rounded-full'
+                'bg-muted relative grow overflow-hidden rounded-full data-[orientation=horizontal]:h-1 data-[orientation=vertical]:h-full data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-1'
             )}
         >
             <SliderPrimitive.Range
                 data-slot="slider-range"
                 class={cn(
-                    'bg-primary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full absolute select-none'
+                    'bg-primary absolute select-none data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full'
                 )}
             />
         </span>

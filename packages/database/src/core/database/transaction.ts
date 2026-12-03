@@ -14,7 +14,7 @@ export class Transaction {
     private savepoints: string[] = [];
     private savepointCounter: number = 0;
 
-    constructor(private db: Database) { }
+    constructor(private db: Database) {}
 
     /**
      * 执行事务
@@ -37,9 +37,7 @@ export class Transaction {
             }
 
             // 确保原始错误信息不丢失
-            const originalError = error instanceof Error
-                ? error
-                : new Error(String(error));
+            const originalError = error instanceof Error ? error : new Error(String(error));
 
             throw new DatabaseError(
                 `Transaction failed: ${originalError.message}`,
@@ -65,7 +63,7 @@ export class Transaction {
      * 回滚到保存点
      */
     async rollbackToSavepoint(name: string): Promise<void> {
-        const savepoint = this.savepoints.find(sp => sp.includes(name));
+        const savepoint = this.savepoints.find((sp) => sp.includes(name));
         if (!savepoint) {
             throw new DatabaseError(`Savepoint ${name} not found`, 'SAVEPOINT_NOT_FOUND');
         }
@@ -76,7 +74,7 @@ export class Transaction {
      * 释放保存点
      */
     async releaseSavepoint(name: string): Promise<void> {
-        const index = this.savepoints.findIndex(sp => sp.includes(name));
+        const index = this.savepoints.findIndex((sp) => sp.includes(name));
         if (index === -1) {
             throw new DatabaseError(`Savepoint ${name} not found`, 'SAVEPOINT_NOT_FOUND');
         }

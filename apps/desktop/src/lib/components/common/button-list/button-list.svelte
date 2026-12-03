@@ -7,7 +7,7 @@
         selected,
         onclick,
         noWrapper = false,
-        wrapperClassname = "flex gap-2"
+        wrapperClassname = 'flex gap-2'
     }: {
         Map2Str: Record<any, String>;
         selected: any;

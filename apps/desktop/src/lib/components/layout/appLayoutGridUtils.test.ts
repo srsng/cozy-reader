@@ -20,34 +20,47 @@ describe('app layout grid utils', () => {
         ['hideAppLayoutHeader', () => hideAppLayoutHeader(), '--header-h', '0'],
         ['setAppLayoutFooterHeight', () => setAppLayoutFooterHeight('1rem'), '--footer-h', '1rem'],
         ['hideAppLayoutFooter', () => hideAppLayoutFooter(), '--footer-h', '0'],
-        ['setAppLayoutLeftAsideWidth', () => setAppLayoutLeftAsideWidth('16rem'), '--aside-l-width', '16rem'],
+        [
+            'setAppLayoutLeftAsideWidth',
+            () => setAppLayoutLeftAsideWidth('16rem'),
+            '--aside-l-width',
+            '16rem'
+        ],
         ['closeAppLayoutLeftAside', () => closeAppLayoutLeftAside(), '--aside-l-width', '0'],
-        ['setAppLayoutRightAsideWidth', () => setAppLayoutRightAsideWidth('20rem'), '--aside-r-width', '20rem'],
+        [
+            'setAppLayoutRightAsideWidth',
+            () => setAppLayoutRightAsideWidth('20rem'),
+            '--aside-r-width',
+            '20rem'
+        ],
         ['closeAppLayoutRightAside', () => closeAppLayoutRightAside(), '--aside-r-width', '0']
-    ])('%s sets the expected grid override and removes it on dispose', (_name, run, variableName, value) => {
-        const setProperty = vi.fn();
-        const removeProperty = vi.fn();
-        const appLayout = {
-            style: {
-                setProperty,
-                removeProperty
-            }
-        };
-        const querySelector = vi.fn((_selector: string) => appLayout);
+    ])(
+        '%s sets the expected grid override and removes it on dispose',
+        (_name, run, variableName, value) => {
+            const setProperty = vi.fn();
+            const removeProperty = vi.fn();
+            const appLayout = {
+                style: {
+                    setProperty,
+                    removeProperty
+                }
+            };
+            const querySelector = vi.fn((_selector: string) => appLayout);
 
-        vi.stubGlobal('document', {
-            querySelector
-        });
+            vi.stubGlobal('document', {
+                querySelector
+            });
 
-        const dispose = run();
+            const dispose = run();
 
-        expect(querySelector).toHaveBeenCalledWith('.app-layout');
-        expect(setProperty).toHaveBeenCalledWith(variableName, value);
+            expect(querySelector).toHaveBeenCalledWith('.app-layout');
+            expect(setProperty).toHaveBeenCalledWith(variableName, value);
 
-        dispose();
+            dispose();
 
-        expect(removeProperty).toHaveBeenCalledWith(variableName);
-    });
+            expect(removeProperty).toHaveBeenCalledWith(variableName);
+        }
+    );
 
     it('is a no-op when app layout is missing', () => {
         const querySelector = vi.fn((_selector: string) => null);

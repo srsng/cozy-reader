@@ -5,6 +5,5 @@ export default {
     out: './drizzle/books/migrations',
     dialect: 'sqlite',
     verbose: true,
-    strict: true,
+    strict: true
 } satisfies Config;
-

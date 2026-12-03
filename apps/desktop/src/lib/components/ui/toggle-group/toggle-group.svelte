@@ -68,7 +68,7 @@ get along, so we shut typescript up by casting `value` to `never`.
     data-spacing={spacing}
     style={`--gap: ${spacing}`}
     class={cn(
-        'group/toggle-group data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-[size=sm]:rounded-[min(var(--radius-md),10px)]',
+        'group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch data-[size=sm]:rounded-[min(var(--radius-md),10px)]',
         className
     )}
     {...restProps}

@@ -1,8 +1,4 @@
-import {
-    MenuId,
-    type MenuContribution,
-    type MenuService
-} from '$lib/interaction/kernel/menus';
+import { MenuId, type MenuContribution, type MenuService } from '$lib/interaction/kernel/menus';
 import { getDefaultTitleBarIconId, type TitleBarIconId } from '$lib/settings/Layout';
 import type { Disposable } from '$lib/utils/disposable';
 import { getCommandInvocationKey } from '$lib/interaction/kernel/commands';
@@ -48,7 +44,8 @@ export function createTitleBarQuery(menuService: MenuService): TitleBarQuery {
     return {
         getContribution(id) {
             const menuContribution =
-                menuService.getItem(MenuId.TitleBar, id) ?? getMenuContributionById(menuService, id);
+                menuService.getItem(MenuId.TitleBar, id) ??
+                getMenuContributionById(menuService, id);
             if (!menuContribution) return undefined;
 
             return menuContributionToTitleBarContribution(menuContribution, menuService);
@@ -134,9 +131,7 @@ function getMenuContributionById(
 }
 
 /** 按标题栏展示顺序排序贡献。 */
-function sortContributions(
-    contributions: Iterable<TitleBarContribution>
-): TitleBarContribution[] {
+function sortContributions(contributions: Iterable<TitleBarContribution>): TitleBarContribution[] {
     return Array.from(contributions).sort(
         (left, right) => left.order - right.order || left.title.localeCompare(right.title)
     );

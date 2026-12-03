@@ -23,7 +23,9 @@ export type LazyStorePersistenceAdapterOptions<T> = {
 
 function requireFileName(fileName: string | undefined): string {
     if (!fileName) {
-        throw new Error('createLazyStorePersistenceAdapter requires fileName when store is omitted');
+        throw new Error(
+            'createLazyStorePersistenceAdapter requires fileName when store is omitted'
+        );
     }
 
     return fileName;

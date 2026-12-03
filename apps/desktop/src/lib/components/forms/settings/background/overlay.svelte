@@ -8,7 +8,12 @@
     import { RotateCcw } from 'lucide-svelte';
     import { Input } from '$ui/input';
     import { Separator } from '$ui/separator';
-    import { DEFAULT_LIGHT_OPACITY, DEFAULT_DARK_OPACITY, DEFAULT_LIGHT_OVERLAY_OPACITY, DEFAULT_DARK_OVERLAY_OPACITY } from '$lib/settings/background';
+    import {
+        DEFAULT_LIGHT_OPACITY,
+        DEFAULT_DARK_OPACITY,
+        DEFAULT_LIGHT_OVERLAY_OPACITY,
+        DEFAULT_DARK_OVERLAY_OPACITY
+    } from '$lib/settings/background';
     import { Label } from '$ui/label';
     import SliderWithControls from '$lib/components/common/slider-with-controls.svelte';
 </script>

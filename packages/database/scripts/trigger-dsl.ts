@@ -21,9 +21,9 @@ export interface TriggerDefinition {
     timing: 'BEFORE' | 'AFTER';
     event: 'INSERT' | 'UPDATE' | 'DELETE';
     table: string;
-    columns?: string[];  // 仅用于 UPDATE 触发器，指定监听的列
-    when?: string;       // WHEN 条件（可选）
-    body: string;        // 触发器体 SQL
+    columns?: string[]; // 仅用于 UPDATE 触发器，指定监听的列
+    when?: string; // WHEN 条件（可选）
+    body: string; // 触发器体 SQL
 }
 
 /**
@@ -60,17 +60,14 @@ export function createTrigger(def: TriggerDefinition): string {
  * 自动更新 updated_at 字段的触发器
  * 当指定列更新时，自动更新 updated_at 字段
  */
-export function updatedAtTrigger(
-    table: string,
-    columns: string[]
-): TriggerDefinition {
+export function updatedAtTrigger(table: string, columns: string[]): TriggerDefinition {
     return {
         name: `update_${table}_updated_at`,
         timing: 'AFTER',
         event: 'UPDATE',
         table,
         columns,
-        body: `UPDATE ${table} SET updated_at = strftime('%s', 'now') WHERE id = NEW.id;`,
+        body: `UPDATE ${table} SET updated_at = strftime('%s', 'now') WHERE id = NEW.id;`
     };
 }
 
@@ -78,10 +75,7 @@ export function updatedAtTrigger(
  * JSON 字段验证触发器
  * 为指定列生成 INSERT 和 UPDATE 触发器，验证 JSON 格式
  */
-export function jsonValidationTrigger(
-    table: string,
-    column: string
-): TriggerDefinition[] {
+export function jsonValidationTrigger(table: string, column: string): TriggerDefinition[] {
     const baseName = `validate_${table}_${column}_json`;
 
     return [
@@ -94,7 +88,7 @@ export function jsonValidationTrigger(
             body: `SELECT CASE
         WHEN json_valid(NEW.${column}) = 0 THEN
             RAISE(ABORT, '${column} must be valid JSON')
-    END;`,
+    END;`
         },
         {
             name: `${baseName}_update`,
@@ -105,8 +99,8 @@ export function jsonValidationTrigger(
             body: `SELECT CASE
         WHEN json_valid(NEW.${column}) = 0 THEN
             RAISE(ABORT, '${column} must be valid JSON')
-    END;`,
-        },
+    END;`
+        }
     ];
 }
 
@@ -122,8 +116,10 @@ export function constraintCheckTrigger(
 
     // 构建 CASE 语句
     const caseStatements = checks
-        .map((check) => `        WHEN ${check.condition} THEN
-            RAISE(ABORT, '${check.message}')`)
+        .map(
+            (check) => `        WHEN ${check.condition} THEN
+            RAISE(ABORT, '${check.message}')`
+        )
         .join('\n');
 
     const body = `SELECT CASE
@@ -136,15 +132,15 @@ ${caseStatements}
             timing: 'BEFORE',
             event: 'INSERT',
             table,
-            body,
+            body
         },
         {
             name: `${baseName}_update`,
             timing: 'BEFORE',
             event: 'UPDATE',
             table,
-            body,
-        },
+            body
+        }
     ];
 }
 
@@ -154,4 +150,3 @@ ${caseStatements}
 export function triggersToSQL(triggers: TriggerDefinition[]): string {
     return triggers.map((trigger) => createTrigger(trigger)).join('\n\n');
 }
-

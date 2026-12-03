@@ -8,7 +8,7 @@ export class DatabaseManager {
     private registry = DatabaseRegistry.getInstance();
     private registryInitialized = false;
 
-    private constructor() { }
+    private constructor() {}
 
     static getInstance(): DatabaseManager {
         if (!DatabaseManager.instance) {

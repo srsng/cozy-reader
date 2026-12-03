@@ -72,7 +72,7 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
 
     /**
      * 获取单例实例（子类必须实现静态方法）
-     * 注意：由于 TypeScript 不支持静态抽象方法，子类应实现静态 getInstance() 方法  
+     * 注意：由于 TypeScript 不支持静态抽象方法，子类应实现静态 getInstance() 方法
      * 并在构造函数中传入对应的config
      */
     // static getInstance(): XxxService { ... }
@@ -188,10 +188,7 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
 
         // 使用类型守卫确保 deserialized 是 Record 类型
         if (!isRecord(deserialized)) {
-            throw new DatabaseError(
-                `Invalid deserialized record type`,
-                'OPERATION_FAILED'
-            );
+            throw new DatabaseError(`Invalid deserialized record type`, 'OPERATION_FAILED');
         }
 
         // 如果提供了Zod schema，进行运行时验证
@@ -259,15 +256,9 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
         const placeholders = fields.map(() => '?').join(', ');
         const sql = `INSERT INTO ${this.config.tableName} (${fields.join(', ')}) VALUES (${placeholders})`;
 
-        const result = await executeUpdate(
-            db,
-            this.config.databaseName,
-            sql,
-            values,
-            {
-                operationName: `${this.config.tableName}.create`
-            }
-        );
+        const result = await executeUpdate(db, this.config.databaseName, sql, values, {
+            operationName: `${this.config.tableName}.create`
+        });
 
         return await this._getById(result.lastInsertId);
     }
@@ -389,13 +380,16 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
         );
 
         // 反序列化每条记录的JSON字段
-        return result.map(record => this.deserializeRecordJsonFields(record));
+        return result.map((record) => this.deserializeRecordJsonFields(record));
     }
 
     /**
      * 列表查询（公共方法，返回 DatabaseResult）
      */
-    async list(options?: TQueryOptions, includeDeleted: boolean = false): Promise<DatabaseResult<T[]>> {
+    async list(
+        options?: TQueryOptions,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<T[]>> {
         try {
             const data = await this._list(options, includeDeleted);
             return { success: true, data };
@@ -407,7 +401,10 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
     /**
      * 获取总数（内部方法，返回原始数据）
      */
-    protected async _getCount(options?: TQueryOptions, includeDeleted: boolean = false): Promise<number> {
+    protected async _getCount(
+        options?: TQueryOptions,
+        includeDeleted: boolean = false
+    ): Promise<number> {
         const db = await BaseService.getDatabase(this.config.databaseName);
 
         let query = `SELECT COUNT(*) as count FROM ${this.config.tableName}`;
@@ -440,7 +437,10 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
     /**
      * 获取总数（公共方法，返回 DatabaseResult）
      */
-    async getCount(options?: TQueryOptions, includeDeleted: boolean = false): Promise<DatabaseResult<number>> {
+    async getCount(
+        options?: TQueryOptions,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<number>> {
         try {
             const data = await this._getCount(options, includeDeleted);
             return { success: true, data };
@@ -454,7 +454,13 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
      */
     protected async _softDelete(id: number): Promise<void> {
         const db = await BaseService.getDatabase(this.config.databaseName);
-        await softDelete(db, this.config.databaseName, this.config.tableName, id, this.getSoftDeleteColumn());
+        await softDelete(
+            db,
+            this.config.databaseName,
+            this.config.tableName,
+            id,
+            this.getSoftDeleteColumn()
+        );
     }
 
     /**
@@ -496,9 +502,16 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
      */
     protected async _restore(id: number): Promise<T> {
         const db = await BaseService.getDatabase(this.config.databaseName);
-        await restoreDeleted(db, this.config.databaseName, this.config.tableName, id, this.getSoftDeleteColumn(), {
-            operationName: `${this.config.tableName}.restore`
-        });
+        await restoreDeleted(
+            db,
+            this.config.databaseName,
+            this.config.tableName,
+            id,
+            this.getSoftDeleteColumn(),
+            {
+                operationName: `${this.config.tableName}.restore`
+            }
+        );
         return await this._getById(id);
     }
 

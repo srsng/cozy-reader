@@ -270,9 +270,7 @@ describe('default actions', () => {
             .getVisibleItems(MenuId.CommandPalette)
             .find((contribution) => contribution.id === 'theme.effects.blur');
 
-        expect(commandService.inspectInvocation({ commandId: 'theme.effects.set' }).ok).toBe(
-            false
-        );
+        expect(commandService.inspectInvocation({ commandId: 'theme.effects.set' }).ok).toBe(false);
         expect(
             isCommitted(
                 await commandService.executeInvocationDetailed({ commandId: 'theme.effects.set' })

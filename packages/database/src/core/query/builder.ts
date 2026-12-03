@@ -23,10 +23,7 @@ export function buildSortClause(
 ): string {
     // 验证 defaultSortBy
     if (!isValidFieldName(defaultSortBy)) {
-        throw new DatabaseError(
-            `Invalid default sort field: ${defaultSortBy}`,
-            'OPERATION_FAILED'
-        );
+        throw new DatabaseError(`Invalid default sort field: ${defaultSortBy}`, 'OPERATION_FAILED');
     }
 
     // 确定排序字段
@@ -39,10 +36,7 @@ export function buildSortClause(
 
     // 验证最终使用的排序字段
     if (!isValidFieldName(sortField)) {
-        throw new DatabaseError(
-            `Invalid sort field: ${sortField}`,
-            'OPERATION_FAILED'
-        );
+        throw new DatabaseError(`Invalid sort field: ${sortField}`, 'OPERATION_FAILED');
     }
 
     const order = sortOrder === 'asc' ? 'ASC' : 'DESC';
@@ -55,7 +49,10 @@ export function buildSortClause(
  * @param offset 分页偏移量
  * @returns SQL LIMIT/OFFSET 子句（包含 LIMIT 和可选的 OFFSET）和参数数组
  */
-export function buildPaginationClause(limit?: number, offset?: number): { clause: string; params: number[] } {
+export function buildPaginationClause(
+    limit?: number,
+    offset?: number
+): { clause: string; params: number[] } {
     const clauses: string[] = [];
     const params: number[] = [];
 
@@ -93,7 +90,7 @@ export function buildSearchCondition(
 
     const processedTerm = escapeFn ? escapeFn(searchTerm) : searchTerm;
     const searchPattern = `%${processedTerm}%`;
-    const conditions = fields.map(field => `${field} LIKE ?`).join(' OR ');
+    const conditions = fields.map((field) => `${field} LIKE ?`).join(' OR ');
     const params = fields.map(() => searchPattern);
 
     return {
@@ -118,17 +115,14 @@ export function buildTagFilterCondition(
 
     // 验证列名，防止 SQL 注入
     if (!isValidColumnName(tagColumn)) {
-        throw new DatabaseError(
-            `Invalid tag column name: ${tagColumn}`,
-            'OPERATION_FAILED'
-        );
+        throw new DatabaseError(`Invalid tag column name: ${tagColumn}`, 'OPERATION_FAILED');
     }
 
     // 使用 JSON1 扩展的 json_each 函数进行精确匹配
     // 对于每个标签，检查它是否存在于 JSON 数组中
-    const tagConditions = tags.map(() =>
-        `EXISTS (SELECT 1 FROM json_each(${tagColumn}) WHERE json_each.value = ?)`
-    ).join(' OR ');
+    const tagConditions = tags
+        .map(() => `EXISTS (SELECT 1 FROM json_each(${tagColumn}) WHERE json_each.value = ?)`)
+        .join(' OR ');
     const params = tags;
 
     return {

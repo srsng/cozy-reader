@@ -101,7 +101,8 @@ function appendWithBlockSeparator(output: string, child: SerializedNode): string
         return `${output}${child.text}`;
     }
 
-    const separator = child.text.includes('\n') || output.endsWith('\n') ? '\n' : child.blockSeparator;
+    const separator =
+        child.text.includes('\n') || output.endsWith('\n') ? '\n' : child.blockSeparator;
     return `${output.replace(/\n+$/, '')}${separator}${child.text.replace(/^\n+/, '')}`;
 }
 

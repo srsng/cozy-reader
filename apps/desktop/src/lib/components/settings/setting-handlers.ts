@@ -12,7 +12,11 @@ export type SettingHandlerContext = {
 };
 
 export type SettingActionKey = SettingKey;
-type SettingHandler = (entry: SettingViewModel, value: unknown, context: SettingHandlerContext) => void;
+type SettingHandler = (
+    entry: SettingViewModel,
+    value: unknown,
+    context: SettingHandlerContext
+) => void;
 
 export const settingHandlers: Partial<Record<SettingActionKey, SettingHandler>> = {
     'base.langCode': (entry, value, { settings }) => {

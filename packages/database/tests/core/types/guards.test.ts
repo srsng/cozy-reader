@@ -125,4 +125,3 @@ describe('type guards', () => {
         });
     });
 });
-

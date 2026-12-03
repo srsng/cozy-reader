@@ -47,9 +47,9 @@ describe('settings registry schema adapter', () => {
     it('searches setting keys, tags, feature groups, and enum labels', () => {
         const settings = createTestSettings();
 
-        expect(searchEntries('@id:theme.data.four_colors.hue', settings).get('theme')?.[0]?.key).toBe(
-            'theme.data.four_colors.hue'
-        );
+        expect(
+            searchEntries('@id:theme.data.four_colors.hue', settings).get('theme')?.[0]?.key
+        ).toBe('theme.data.four_colors.hue');
         expect(
             searchEntries('@tag:opacity', settings)
                 .get('base')

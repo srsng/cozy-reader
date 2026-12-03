@@ -8,7 +8,7 @@ import { DatabaseError } from '../errors';
 /**
  * 验证字段名是否安全
  * 只允许字母、数字、下划线和点号，且必须以字母或下划线开头
- * 
+ *
  * @param fieldName 要验证的字段名
  * @returns 是否为安全的字段名
  */
@@ -36,7 +36,7 @@ export function isValidFieldName(fieldName: string): boolean {
 
 /**
  * 验证字段名是否在白名单中
- * 
+ *
  * @param fieldName 要验证的字段名
  * @param allowedFields 允许的字段名白名单
  * @returns 是否在白名单中
@@ -52,7 +52,7 @@ export function isFieldAllowed(fieldName: string, allowedFields: string[]): bool
 /**
  * 验证表名是否安全
  * 表名使用与字段名相同的验证规则
- * 
+ *
  * @param tableName 要验证的表名
  * @returns 是否为安全的表名
  */
@@ -63,7 +63,7 @@ export function isValidTableName(tableName: string): boolean {
 /**
  * 验证列名是否安全
  * 列名使用与字段名相同的验证规则
- * 
+ *
  * @param columnName 要验证的列名
  * @returns 是否为安全的列名
  */
@@ -74,7 +74,7 @@ export function isValidColumnName(columnName: string): boolean {
 /**
  * 从更新语句字符串中提取字段名
  * 例如："title = ?" -> "title"
- * 
+ *
  * @param updateClause 更新子句，格式为 "`field_name` = ?"
  * @returns 字段名，如果格式不正确返回 null
  */
@@ -89,22 +89,16 @@ export function extractFieldNameFromUpdateClause(updateClause: string): string |
 
 /**
  * 验证更新子句数组中的所有字段名
- * 
+ *
  * @param updateClauses 更新子句数组，格式为 ["`field_name` = ?", ...]
  * @param allowedFields 允许的字段名白名单
  * @throws DatabaseError 如果发现不允许的字段名
  */
-export function validateUpdateClauses(
-    updateClauses: string[],
-    allowedFields: string[]
-): void {
+export function validateUpdateClauses(updateClauses: string[], allowedFields: string[]): void {
     for (const clause of updateClauses) {
         const fieldName = extractFieldNameFromUpdateClause(clause);
         if (!fieldName) {
-            throw new DatabaseError(
-                `Invalid update clause format: ${clause}`,
-                'OPERATION_FAILED'
-            );
+            throw new DatabaseError(`Invalid update clause format: ${clause}`, 'OPERATION_FAILED');
         }
 
         if (!isFieldAllowed(fieldName, allowedFields)) {
@@ -115,4 +109,3 @@ export function validateUpdateClauses(
         }
     }
 }
-

@@ -10,4 +10,10 @@ export * from './core';
 export * from './services';
 
 // 通用类型（通过 core/types 统一导出）
-export type { DatabaseResult, DatabaseErrorCode, DatabaseConfig, DatabaseName, BaseQueryOptions } from './core/types';
+export type {
+    DatabaseResult,
+    DatabaseErrorCode,
+    DatabaseConfig,
+    DatabaseName,
+    BaseQueryOptions
+} from './core/types';

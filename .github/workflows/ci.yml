@@ -43,11 +43,8 @@ jobs:
 
             - run: pnpm check:database
 
-            # 临时状态：仓库存在 94 个既有格式漂移文件（统一格式化是独立待办），
-            # 该步骤预期失败；完成格式化后移除 continue-on-error。
-            - name: Prettier check (known drift, non-blocking)
+            - name: Prettier check
               run: pnpm exec prettier --check .
-              continue-on-error: true
 
     rust:
         runs-on: ubuntu-latest

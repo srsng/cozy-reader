@@ -53,9 +53,13 @@
     });
 
     async function closeWithCommand() {
-        const result = await executeReaderCommandDetailed(workbench, ReaderCommandId.SettingsClose, {
-            bookKey
-        });
+        const result = await executeReaderCommandDetailed(
+            workbench,
+            ReaderCommandId.SettingsClose,
+            {
+                bookKey
+            }
+        );
         if (!isCommandExecutionCommitted(result)) return;
 
         open = false;

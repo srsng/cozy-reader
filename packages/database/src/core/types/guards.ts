@@ -31,9 +31,7 @@ export function isSuccessResult<T>(
  * @param result 数据库操作结果
  * @returns 是否为失败结果
  */
-export function isErrorResult<T>(
-    result: DatabaseResult<T>
-): result is {
+export function isErrorResult<T>(result: DatabaseResult<T>): result is {
     success: false;
     data?: T;
     error: string;
@@ -53,7 +51,10 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * 检查值是否为数组类型
  */
-export function isArray<T>(value: unknown, itemValidator?: (item: unknown) => item is T): value is T[] {
+export function isArray<T>(
+    value: unknown,
+    itemValidator?: (item: unknown) => item is T
+): value is T[] {
     if (!Array.isArray(value)) {
         return false;
     }
@@ -62,4 +63,3 @@ export function isArray<T>(value: unknown, itemValidator?: (item: unknown) => it
     }
     return true;
 }
-

@@ -8,7 +8,7 @@ import {
     createTrigger,
     updatedAtTrigger,
     type TriggerConfig,
-    type TriggerDefinition,
+    type TriggerDefinition
 } from '../../scripts/trigger-dsl';
 
 // ============================================
@@ -31,7 +31,7 @@ export const booksUpdatedAtTrigger = updatedAtTrigger('books', [
     'tags',
     'rating',
     'notes',
-    'last_read_at',
+    'last_read_at'
 ]);
 
 // ============================================
@@ -46,7 +46,7 @@ export const commentsUpdatedAtTrigger = updatedAtTrigger('comments', [
     'selected_text',
     'color',
     'tags',
-    'is_private',
+    'is_private'
 ]);
 
 // ============================================
@@ -116,7 +116,6 @@ export const triggersConfig: TriggerConfig = {
     triggers: {
         books: booksTriggers,
         comments: commentsTriggers,
-        readingSessions: readingSessionsTriggers,
-    },
+        readingSessions: readingSessionsTriggers
+    }
 };
-

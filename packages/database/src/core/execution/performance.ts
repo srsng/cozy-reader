@@ -7,9 +7,12 @@
  */
 export class PerformanceMonitor {
     private static instance: PerformanceMonitor;
-    private metrics: Map<string, { count: number; totalTime: number; minTime: number; maxTime: number }> = new Map();
+    private metrics: Map<
+        string,
+        { count: number; totalTime: number; minTime: number; maxTime: number }
+    > = new Map();
 
-    private constructor() { }
+    private constructor() {}
 
     /**
      * 获取单例实例
@@ -29,7 +32,7 @@ export class PerformanceMonitor {
             count: 0,
             totalTime: 0,
             minTime: Infinity,
-            maxTime: 0,
+            maxTime: 0
         };
 
         existing.count++;
@@ -54,12 +57,15 @@ export class PerformanceMonitor {
     /**
      * 获取所有指标
      */
-    getMetrics(): Map<string, { count: number; totalTime: number; minTime: number; maxTime: number; avgTime: number }> {
+    getMetrics(): Map<
+        string,
+        { count: number; totalTime: number; minTime: number; maxTime: number; avgTime: number }
+    > {
         const result = new Map();
         for (const [operation, metric] of this.metrics) {
             result.set(operation, {
                 ...metric,
-                avgTime: metric.count > 0 ? metric.totalTime / metric.count : 0,
+                avgTime: metric.count > 0 ? metric.totalTime / metric.count : 0
             });
         }
         return result;
@@ -93,4 +99,3 @@ export async function executeWithMonitoring<T>(
         throw error;
     }
 }
-

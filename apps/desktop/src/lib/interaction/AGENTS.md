@@ -88,16 +88,16 @@
 - 修改 `interaction/` 三层目录结构时，必须同步更新对应目录 README。
 - 新建目录级模块时，必须提供 `README.md`。
 - README 至少包含：
-  - 模块职责
-  - 公开接口
-  - 依赖方向
-  - 不应放入本模块的内容
+    - 模块职责
+    - 公开接口
+    - 依赖方向
+    - 不应放入本模块的内容
 
 ## 测试与验收
 
 - 交互系统结构性改动完成后，默认验收命令为：
-  - `pnpm check:desktop`
-  - `pnpm test:desktop`
-  - `pnpm test`
+    - `pnpm check:desktop`
+    - `pnpm test:desktop`
+    - `pnpm test`
 - 如果改动涉及模块级可变状态、定时器、单例或测试基础设施，不要只看定向测试通过。
 - 使用 `vi.resetModules()`、fake timers 或模块级状态的测试时，应优先在 `beforeEach` 或统一 setup 中完成模块重载与隔离，避免把模块重载成本和跨用例污染留在单个测试用例体内。

@@ -1,4 +1,9 @@
-import { DefaultBaseSettings, SUPPORTED_LANG, type AppLanguageCode, type BaseSettings } from './Base';
+import {
+    DefaultBaseSettings,
+    SUPPORTED_LANG,
+    type AppLanguageCode,
+    type BaseSettings
+} from './Base';
 import { DefaultLayoutSettings, migrateTitleBarConfig, type LayoutSettings } from './Layout';
 import { DefaultThemeSettings, type ThemeSettings } from './Theme';
 import { DefaultBackgroundSettings, type BackgroundSettings } from './background';

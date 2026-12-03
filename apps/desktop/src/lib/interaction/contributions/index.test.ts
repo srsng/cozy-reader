@@ -4,13 +4,9 @@ import * as contributions from './index';
 describe('interaction contributions public api', () => {
     it('exposes only default app contributions from the global interaction package', () => {
         expect(Array.isArray(contributions.defaultAppContributions)).toBe(true);
-        expect(contributions.defaultAppContributions.map((contribution) => contribution.id)).toEqual([
-            'app-shell',
-            'navigation',
-            'theme',
-            'window',
-            'zoom'
-        ]);
+        expect(
+            contributions.defaultAppContributions.map((contribution) => contribution.id)
+        ).toEqual(['app-shell', 'navigation', 'theme', 'window', 'zoom']);
         expect(Object.keys(contributions).sort()).toEqual([
             'DEFAULT_COMMAND_SCOPE',
             'DEFAULT_ZOOM',

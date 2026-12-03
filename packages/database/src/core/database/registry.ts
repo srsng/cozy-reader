@@ -14,7 +14,7 @@ export class DatabaseRegistry {
     private configs = new Map<DatabaseName, DatabaseConfig>();
     private initialized = false;
 
-    private constructor() { }
+    private constructor() {}
 
     /**
      * 异步初始化注册表（从后端获取配置）
@@ -99,4 +99,3 @@ export class DatabaseRegistry {
 export function getDatabaseConfigByName(name: DatabaseName): DatabaseConfig {
     return DatabaseRegistry.getInstance().getConfig(name);
 }
-

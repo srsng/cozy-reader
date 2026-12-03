@@ -37,9 +37,11 @@ describe('Transaction', () => {
 
         const transaction = new Transaction(db);
 
-        const error = await transaction.run(async () => {
-            throw new Error('boom');
-        }).catch((value: unknown) => value);
+        const error = await transaction
+            .run(async () => {
+                throw new Error('boom');
+            })
+            .catch((value: unknown) => value);
 
         expect(error).toBeInstanceOf(DatabaseError);
         expect(error).toMatchObject({

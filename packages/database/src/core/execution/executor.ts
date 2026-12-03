@@ -33,20 +33,14 @@ export async function executeSelect<T>(
 
         if (shouldMonitor && startTime !== undefined) {
             const monitor = PerformanceMonitor.getInstance();
-            monitor.record(
-                options!.operationName!,
-                performance.now() - startTime
-            );
+            monitor.record(options!.operationName!, performance.now() - startTime);
         }
 
         return result;
     } catch (error) {
         if (shouldMonitor && startTime !== undefined) {
             const monitor = PerformanceMonitor.getInstance();
-            monitor.record(
-                options!.operationName!,
-                performance.now() - startTime
-            );
+            monitor.record(options!.operationName!, performance.now() - startTime);
         }
 
         throw new DatabaseError(
@@ -75,16 +69,14 @@ export async function executeUpdate(
 
         if (shouldMonitor) {
             const monitor = PerformanceMonitor.getInstance();
-            monitor.record(
-                options!.operationName!,
-                performance.now() - startTime!
-            );
+            monitor.record(options!.operationName!, performance.now() - startTime!);
         }
 
         // lastInsertId 可能是 number 或 bigint，确保转换为 number
-        const lastInsertId = typeof result.lastInsertId === 'bigint'
-            ? Number(result.lastInsertId)
-            : (result.lastInsertId ?? 0);
+        const lastInsertId =
+            typeof result.lastInsertId === 'bigint'
+                ? Number(result.lastInsertId)
+                : (result.lastInsertId ?? 0);
 
         return {
             lastInsertId,
@@ -93,10 +85,7 @@ export async function executeUpdate(
     } catch (error) {
         if (shouldMonitor) {
             const monitor = PerformanceMonitor.getInstance();
-            monitor.record(
-                options!.operationName!,
-                performance.now() - startTime!
-            );
+            monitor.record(options!.operationName!, performance.now() - startTime!);
         }
 
         throw new DatabaseError(
@@ -106,4 +95,3 @@ export async function executeUpdate(
         );
     }
 }
-

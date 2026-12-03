@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from '@tauri-apps/plugin-sql';
-import { softDelete, hardDelete, restoreDeleted, isDeleted } from '../../../src/core/query/softDelete';
+import {
+    softDelete,
+    hardDelete,
+    restoreDeleted,
+    isDeleted
+} from '../../../src/core/query/softDelete';
 import { DatabaseError } from '../../../src/core/errors';
 import * as executor from '../../../src/core/execution/executor';
 
@@ -68,7 +73,9 @@ describe('softDelete', () => {
         });
 
         it('应该抛出错误当表名无效', async () => {
-            await expect(softDelete(mockDb, dbName, 'books; DROP TABLE', 1)).rejects.toThrow(DatabaseError);
+            await expect(softDelete(mockDb, dbName, 'books; DROP TABLE', 1)).rejects.toThrow(
+                DatabaseError
+            );
             try {
                 await softDelete(mockDb, dbName, 'books; DROP TABLE', 1);
             } catch (error) {
@@ -78,7 +85,9 @@ describe('softDelete', () => {
         });
 
         it('应该抛出错误当列名无效', async () => {
-            await expect(softDelete(mockDb, dbName, 'books', 1, 'deleted_at; DROP')).rejects.toThrow(DatabaseError);
+            await expect(
+                softDelete(mockDb, dbName, 'books', 1, 'deleted_at; DROP')
+            ).rejects.toThrow(DatabaseError);
             try {
                 await softDelete(mockDb, dbName, 'books', 1, 'deleted_at; DROP');
             } catch (error) {
@@ -121,7 +130,9 @@ describe('softDelete', () => {
         });
 
         it('应该抛出错误当表名无效', async () => {
-            await expect(hardDelete(mockDb, dbName, 'books; DROP TABLE', 1)).rejects.toThrow(DatabaseError);
+            await expect(hardDelete(mockDb, dbName, 'books; DROP TABLE', 1)).rejects.toThrow(
+                DatabaseError
+            );
             try {
                 await hardDelete(mockDb, dbName, 'books; DROP TABLE', 1);
             } catch (error) {
@@ -170,7 +181,9 @@ describe('softDelete', () => {
                 lastInsertId: 0
             });
 
-            await expect(restoreDeleted(mockDb, dbName, 'books', 999)).rejects.toThrow(DatabaseError);
+            await expect(restoreDeleted(mockDb, dbName, 'books', 999)).rejects.toThrow(
+                DatabaseError
+            );
             try {
                 await restoreDeleted(mockDb, dbName, 'books', 999);
             } catch (error) {
@@ -180,7 +193,9 @@ describe('softDelete', () => {
         });
 
         it('应该抛出错误当表名无效', async () => {
-            await expect(restoreDeleted(mockDb, dbName, 'books; DROP TABLE', 1)).rejects.toThrow(DatabaseError);
+            await expect(restoreDeleted(mockDb, dbName, 'books; DROP TABLE', 1)).rejects.toThrow(
+                DatabaseError
+            );
             try {
                 await restoreDeleted(mockDb, dbName, 'books; DROP TABLE', 1);
             } catch (error) {
@@ -190,7 +205,9 @@ describe('softDelete', () => {
         });
 
         it('应该抛出错误当列名无效', async () => {
-            await expect(restoreDeleted(mockDb, dbName, 'books', 1, 'deleted_at; DROP')).rejects.toThrow(DatabaseError);
+            await expect(
+                restoreDeleted(mockDb, dbName, 'books', 1, 'deleted_at; DROP')
+            ).rejects.toThrow(DatabaseError);
             try {
                 await restoreDeleted(mockDb, dbName, 'books', 1, 'deleted_at; DROP');
             } catch (error) {
@@ -218,18 +235,14 @@ describe('softDelete', () => {
         });
 
         it('应该返回 false 当记录未删除', async () => {
-            vi.mocked(executor.executeSelect).mockResolvedValue([
-                { deleted_at: null }
-            ]);
+            vi.mocked(executor.executeSelect).mockResolvedValue([{ deleted_at: null }]);
 
             const result = await isDeleted(mockDb, dbName, 'books', 1);
             expect(result).toBe(false);
         });
 
         it('应该返回 false 当 deleted_at 为 0', async () => {
-            vi.mocked(executor.executeSelect).mockResolvedValue([
-                { deleted_at: 0 }
-            ]);
+            vi.mocked(executor.executeSelect).mockResolvedValue([{ deleted_at: 0 }]);
 
             const result = await isDeleted(mockDb, dbName, 'books', 1);
             expect(result).toBe(false);
@@ -263,7 +276,9 @@ describe('softDelete', () => {
         });
 
         it('应该抛出错误当表名无效', async () => {
-            await expect(isDeleted(mockDb, dbName, 'books; DROP TABLE', 1)).rejects.toThrow(DatabaseError);
+            await expect(isDeleted(mockDb, dbName, 'books; DROP TABLE', 1)).rejects.toThrow(
+                DatabaseError
+            );
             try {
                 await isDeleted(mockDb, dbName, 'books; DROP TABLE', 1);
             } catch (error) {
@@ -273,7 +288,9 @@ describe('softDelete', () => {
         });
 
         it('应该抛出错误当列名无效', async () => {
-            await expect(isDeleted(mockDb, dbName, 'books', 1, 'deleted_at; DROP')).rejects.toThrow(DatabaseError);
+            await expect(isDeleted(mockDb, dbName, 'books', 1, 'deleted_at; DROP')).rejects.toThrow(
+                DatabaseError
+            );
             try {
                 await isDeleted(mockDb, dbName, 'books', 1, 'deleted_at; DROP');
             } catch (error) {
@@ -283,4 +300,3 @@ describe('softDelete', () => {
         });
     });
 });
-

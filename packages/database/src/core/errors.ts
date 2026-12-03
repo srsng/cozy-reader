@@ -26,9 +26,7 @@ export class DatabaseError extends Error {
  */
 export function handleError(error: unknown, databaseName: DatabaseName): DatabaseResult<never> {
     // 统一将非Error对象转换为Error对象，保留堆栈信息
-    const normalizedError = error instanceof Error
-        ? error
-        : new Error(String(error));
+    const normalizedError = error instanceof Error ? error : new Error(String(error));
 
     if (error instanceof DatabaseError) {
         return {
@@ -46,4 +44,3 @@ export function handleError(error: unknown, databaseName: DatabaseName): Databas
         };
     }
 }
-

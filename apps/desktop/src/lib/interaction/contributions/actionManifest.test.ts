@@ -207,9 +207,7 @@ describe('registerAction', () => {
                     calls.push('menus');
                     expect(items).toHaveLength(1);
                     expect(
-                        exposedKeybindings.some(
-                            (keybinding) => keybinding.commandId === 'zoom.in'
-                        )
+                        exposedKeybindings.some((keybinding) => keybinding.commandId === 'zoom.in')
                     ).toBe(true);
                 },
                 addContextProjection() {}

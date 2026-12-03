@@ -16,14 +16,18 @@ describe('CommandService', () => {
         const run = vi.fn();
         const disposable = service.register({ id: 'zoom.in', run });
 
-        await expect(service.executeInvocationDetailed({ commandId: 'zoom.in' })).resolves.toMatchObject({
+        await expect(
+            service.executeInvocationDetailed({ commandId: 'zoom.in' })
+        ).resolves.toMatchObject({
             status: 'completed'
         });
 
         disposable.dispose();
 
         expect(service.findCommand('zoom.in')).toBeUndefined();
-        await expect(service.executeInvocationDetailed({ commandId: 'zoom.in' })).resolves.toMatchObject({
+        await expect(
+            service.executeInvocationDetailed({ commandId: 'zoom.in' })
+        ).resolves.toMatchObject({
             status: 'blocked',
             reasonCode: 'missing_command'
         });
@@ -84,9 +88,9 @@ describe('CommandService', () => {
             run
         });
 
-        expect(
-            service.inspectInvocation({ commandId: testAddCommand, args: ['2', '3'] }).ok
-        ).toBe(true);
+        expect(service.inspectInvocation({ commandId: testAddCommand, args: ['2', '3'] }).ok).toBe(
+            true
+        );
         await expect(
             service.executeInvocationDetailed({ commandId: testAddCommand, args: ['2', '3'] })
         ).resolves.toMatchObject({
@@ -144,7 +148,9 @@ describe('CommandService', () => {
         const run = vi.fn(() => 'ignored-result');
         service.register({ id: 'zoom.in', run });
 
-        await expect(service.executeInvocationDetailed({ commandId: 'zoom.in' })).resolves.toMatchObject({
+        await expect(
+            service.executeInvocationDetailed({ commandId: 'zoom.in' })
+        ).resolves.toMatchObject({
             status: 'completed',
             value: 'ignored-result'
         });
@@ -160,7 +166,9 @@ describe('CommandService', () => {
             run
         });
 
-        await expect(service.executeInvocationDetailed({ commandId: 'zoom.in' })).resolves.toMatchObject({
+        await expect(
+            service.executeInvocationDetailed({ commandId: 'zoom.in' })
+        ).resolves.toMatchObject({
             status: 'blocked',
             reasonCode: 'missing_command'
         });

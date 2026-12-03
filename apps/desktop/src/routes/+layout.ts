@@ -34,7 +34,6 @@ export type pageMetaData = {
 // };
 
 export async function load({ params }) {
-
     // appState
     const initialAppState = createInitialAppStateSnapshot();
     const appState = initAppState(initialAppState);

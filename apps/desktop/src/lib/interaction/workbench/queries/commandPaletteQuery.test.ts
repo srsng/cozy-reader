@@ -7,10 +7,7 @@ import {
     createAppCommandHarness,
     registerTestContributions
 } from '$lib/testing';
-import {
-    ModifierKey,
-    type StaticKeybinding
-} from '$lib/interaction/kernel/keybindings';
+import { ModifierKey, type StaticKeybinding } from '$lib/interaction/kernel/keybindings';
 import { MenuId, type MenuContribution, type MenuService } from '$lib/interaction/kernel/menus';
 import { toDisposable, type Disposable } from '$lib/utils/disposable';
 import { createCommandPaletteQuery } from './commandPaletteQuery';
@@ -39,7 +36,8 @@ function createQueryHarness() {
 
 describe('command palette query', () => {
     it('returns UI-ready items with display text, keybinding labels, toggled state, and search text', () => {
-        const { commandPaletteQuery, userSettings, defaultActionsDisposable } = createQueryHarness();
+        const { commandPaletteQuery, userSettings, defaultActionsDisposable } =
+            createQueryHarness();
 
         try {
             setSettingsContextState(userSettings, ContextKey.WindowAlwaysOnTop, true);

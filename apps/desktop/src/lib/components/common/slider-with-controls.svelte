@@ -4,9 +4,8 @@
     import { Plus, Minus, RotateCcw } from 'lucide-svelte';
     import type { Snippet } from 'svelte';
     import { Slider } from '$ui/slider';
-    import * as ButtonGroup from "$ui/button-group";
-    import { Label } from "$ui/label";
-  
+    import * as ButtonGroup from '$ui/button-group';
+    import { Label } from '$ui/label';
 
     interface Props {
         value: number;
@@ -23,7 +22,6 @@
 </script>
 
 <script lang="ts">
-
     let {
         value = $bindable(),
         defaultValue,
@@ -107,16 +105,33 @@
     {/if}
 
     <ButtonGroup.Root>
-        <Button variant="outline" size="icon" class="hidden h-8 w-8 lg:flex" {disabled} onclick={decrement}>
+        <Button
+            variant="outline"
+            size="icon"
+            class="hidden h-8 w-8 lg:flex"
+            {disabled}
+            onclick={decrement}
+        >
             <Minus class="h-3 w-3" />
         </Button>
-        <Button variant="outline" size="icon" class="hidden h-8 w-8 lg:flex" {disabled} onclick={increment}>
+        <Button
+            variant="outline"
+            size="icon"
+            class="hidden h-8 w-8 lg:flex"
+            {disabled}
+            onclick={increment}
+        >
             <Plus class="h-3 w-3" />
         </Button>
 
-        <Button variant="outline" size="icon" class="hidden h-8 w-8 md:flex" {disabled} onclick={reset}>
+        <Button
+            variant="outline"
+            size="icon"
+            class="hidden h-8 w-8 md:flex"
+            {disabled}
+            onclick={reset}
+        >
             <RotateCcw class="h-3 w-3" />
         </Button>
     </ButtonGroup.Root>
-
 </div>

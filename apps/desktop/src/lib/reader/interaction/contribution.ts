@@ -24,11 +24,7 @@ import { sidebarStore } from '$lib/reader/stores/sidebarStore';
 import type { ArrowKeyNavigationMode } from '$lib/reader/types';
 import { DisposableStore, toDisposable } from '$lib/utils/disposable';
 import { ReaderContextKey } from './contextKeys';
-import {
-    READER_COMMAND_SCOPE,
-    ReaderCommandId,
-    type ReaderCommandPayload
-} from './ids';
+import { READER_COMMAND_SCOPE, ReaderCommandId, type ReaderCommandPayload } from './ids';
 import type { ReaderCommandRuntime } from './runtime';
 
 const readerPayloadSchema = z.object({ bookKey: z.string().optional() }).optional();
@@ -511,10 +507,7 @@ export function createReaderContextProjection(
 }
 
 /** 创建 reader contribution，并注册 reader scope actions 与 context projection。 */
-export function createReaderContribution({
-    runtime,
-    readerSettings
-}: ReaderContributionOptions) {
+export function createReaderContribution({ runtime, readerSettings }: ReaderContributionOptions) {
     return defineInteractionContribution({
         id: 'reader',
         register(builder: InteractionBuilder) {

@@ -1,5 +1,13 @@
 // 类型导入
-import type { ReadingSession, NewReadingSession, ReadingSessionUpdate, ReadingSessionQueryOptions, CreateReadingSessionInput, EndReadingSessionInput, ReadingSessionStats } from '../../core/types/books';
+import type {
+    ReadingSession,
+    NewReadingSession,
+    ReadingSessionUpdate,
+    ReadingSessionQueryOptions,
+    CreateReadingSessionInput,
+    EndReadingSessionInput,
+    ReadingSessionStats
+} from '../../core/types/books';
 import type { DatabaseResult } from '../../core/types';
 import type Database from '@tauri-apps/plugin-sql';
 
@@ -17,7 +25,12 @@ import { BaseService } from '../BaseService';
  * 阅读会话服务
  * 继承基础服务类，提供阅读会话相关的 CRUD 操作（单例模式）
  */
-export class ReadingSessionService extends BaseService<ReadingSession, NewReadingSession, ReadingSessionUpdate, ReadingSessionQueryOptions> {
+export class ReadingSessionService extends BaseService<
+    ReadingSession,
+    NewReadingSession,
+    ReadingSessionUpdate,
+    ReadingSessionQueryOptions
+> {
     private static instance: ReadingSessionService;
 
     /**
@@ -29,14 +42,22 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
             tableName: 'reading_sessions',
             defaultSortField: 'start_time',
             sortFieldMap: {
-                'startTime': 'start_time',
-                'endTime': 'end_time',
-                'duration': 'duration'
+                startTime: 'start_time',
+                endTime: 'end_time',
+                duration: 'duration'
             },
             allowedUpdateFields: readingSessionsAllowedUpdateFields,
             jsonFields: [
-                { fieldName: 'start_progress', defaultValue: READING_SESSIONS_DEFAULTS.startProgress, nullable: true },
-                { fieldName: 'end_progress', defaultValue: READING_SESSIONS_DEFAULTS.endProgress, nullable: true }
+                {
+                    fieldName: 'start_progress',
+                    defaultValue: READING_SESSIONS_DEFAULTS.startProgress,
+                    nullable: true
+                },
+                {
+                    fieldName: 'end_progress',
+                    defaultValue: READING_SESSIONS_DEFAULTS.endProgress,
+                    nullable: true
+                }
             ]
         });
     }
@@ -59,7 +80,10 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
      * @param includeDeleted 是否包含已删除记录，默认 false
      * @returns 阅读会话记录
      */
-    static async getById(id: number, includeDeleted: boolean = false): Promise<DatabaseResult<ReadingSession>> {
+    static async getById(
+        id: number,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<ReadingSession>> {
         return ReadingSessionService.getInstance().getById(id, includeDeleted);
     }
 
@@ -69,7 +93,10 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
      * @param includeDeleted 是否包含已删除记录，默认 false
      * @returns 阅读会话列表
      */
-    static async list(options?: ReadingSessionQueryOptions, includeDeleted: boolean = false): Promise<DatabaseResult<ReadingSession[]>> {
+    static async list(
+        options?: ReadingSessionQueryOptions,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<ReadingSession[]>> {
         return ReadingSessionService.getInstance().list(options, includeDeleted);
     }
 
@@ -79,7 +106,10 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
      * @param includeDeleted 是否包含已删除记录，默认 false
      * @returns 总数
      */
-    static async getCount(options?: ReadingSessionQueryOptions, includeDeleted: boolean = false): Promise<DatabaseResult<number>> {
+    static async getCount(
+        options?: ReadingSessionQueryOptions,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<number>> {
         return ReadingSessionService.getInstance().getCount(options, includeDeleted);
     }
 
@@ -122,7 +152,9 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
      * @param input 创建阅读会话输入
      * @returns 创建的阅读会话
      */
-    static async startSession(input: CreateReadingSessionInput): Promise<DatabaseResult<ReadingSession>> {
+    static async startSession(
+        input: CreateReadingSessionInput
+    ): Promise<DatabaseResult<ReadingSession>> {
         return ReadingSessionService.getInstance().startSession(input);
     }
 
@@ -132,7 +164,10 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
      * @param input 结束阅读会话输入
      * @returns 更新后的阅读会话
      */
-    static async endSession(id: number, input: EndReadingSessionInput): Promise<DatabaseResult<ReadingSession>> {
+    static async endSession(
+        id: number,
+        input: EndReadingSessionInput
+    ): Promise<DatabaseResult<ReadingSession>> {
         return ReadingSessionService.getInstance().endSession(id, input);
     }
 
@@ -213,7 +248,7 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
                 input.duration ?? READING_SESSIONS_DEFAULTS.duration,
                 serializeJSON(startProgress),
                 serializeJSON(endProgress),
-                input.charactersRead ?? READING_SESSIONS_DEFAULTS.charactersRead,
+                input.charactersRead ?? READING_SESSIONS_DEFAULTS.charactersRead
             ]
         };
     }
@@ -221,7 +256,11 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
     /**
      * 构建更新字段
      */
-    protected buildUpdateFields(input: ReadingSessionUpdate, updates: string[], params: unknown[]): void {
+    protected buildUpdateFields(
+        input: ReadingSessionUpdate,
+        updates: string[],
+        params: unknown[]
+    ): void {
         if (input.endTime !== undefined) {
             updates.push('end_time = ?');
             params.push(input.endTime);
@@ -248,9 +287,9 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
 
     /**
      * 创建阅读会话（已禁用）
-     * 
+     *
      * 注意：请使用 startSession() 方法创建阅读会话，不要直接调用此方法
-     * 
+     *
      * @deprecated 请使用 startSession() 方法
      * @throws Error 总是抛出错误，提示使用 startSession
      */
@@ -264,9 +303,9 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
 
     /**
      * 更新阅读会话（已禁用）
-     * 
+     *
      * 注意：请使用 endSession() 方法更新阅读会话，不要直接调用此方法
-     * 
+     *
      * @deprecated 请使用 endSession() 方法
      * @throws Error 总是抛出错误，提示使用 endSession
      */
@@ -351,7 +390,7 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
                 }
             );
 
-            const data = result.map(record => this.deserializeRecordJsonFields(record));
+            const data = result.map((record) => this.deserializeRecordJsonFields(record));
             return { success: true, data };
         } catch (error) {
             return BaseService.handleError(error, this.config.databaseName);
@@ -387,17 +426,20 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
 
     /**
      * 结束阅读会话
-     * 
+     *
      * 注意：
      * - 触发器会自动更新书籍的 `last_read_at`, `current_progress`, `read_characters`, `status`
      * - 服务层负责计算重叠时间并更新 `reading_time`（单位：秒）
      * - 使用事务确保数据一致性
-     * 
+     *
      * @param id 阅读会话 ID
      * @param input 结束阅读会话输入
      * @returns 更新后的阅读会话
      */
-    async endSession(id: number, input: EndReadingSessionInput): Promise<DatabaseResult<ReadingSession>> {
+    async endSession(
+        id: number,
+        input: EndReadingSessionInput
+    ): Promise<DatabaseResult<ReadingSession>> {
         try {
             // 1. 获取会话并检查是否已结束
             const getByIdResult = await this.getById(id);
@@ -430,7 +472,12 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
 
             // 3. 在事务外计算重叠时间，提前发现数据不一致问题
             const db = await BaseService.getDatabase(this.config.databaseName);
-            const endedSessions = await this._getEndedSessionsForOverlap(db, session.bookId, id, endTime);
+            const endedSessions = await this._getEndedSessionsForOverlap(
+                db,
+                session.bookId,
+                id,
+                endTime
+            );
             const overlapSeconds = this._calculateOverlapSeconds(session, endTime, endedSessions);
             const nonOverlapSeconds = durationSeconds - overlapSeconds;
 
@@ -506,7 +553,9 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
 
         // 检查更新是否成功
         if (result.rowsAffected === 0) {
-            throw new Error(`Failed to update session ${id}: session may have already ended or been deleted`);
+            throw new Error(
+                `Failed to update session ${id}: session may have already ended or been deleted`
+            );
         }
     }
 
@@ -549,12 +598,14 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
         endTime: number
     ): Promise<Array<{ id: number; start_time: number; end_time: number; duration: number }>> {
         const softDeleteCondition = this.buildSoftDeleteWhere(false);
-        return await executeSelect<Array<{
-            id: number;
-            start_time: number;
-            end_time: number;
-            duration: number;
-        }>>(
+        return await executeSelect<
+            Array<{
+                id: number;
+                start_time: number;
+                end_time: number;
+                duration: number;
+            }>
+        >(
             db,
             this.config.databaseName,
             `SELECT id, start_time, end_time, duration 
@@ -573,12 +624,12 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
 
     /**
      * 计算当前会话与已结束会话的重叠时间总和（秒）
-     * 
+     *
      * 处理多个会话同时重叠的情况：
      * 1. 收集所有重叠区间
      * 2. 合并重叠区间（避免重复计算）
      * 3. 计算合并后的总重叠时长
-     * 
+     *
      * @param session 当前会话
      * @param endTime 结束时间（Unix 时间戳）
      * @param endedSessions 已结束的会话列表
@@ -619,15 +670,17 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
 
     /**
      * 合并重叠的时间区间
-     * 
+     *
      * 例如：
      * - 输入：[{start: 2:00, end: 3:00}, {start: 2:30, end: 3:30}]
      * - 输出：[{start: 2:00, end: 3:30}]
-     * 
+     *
      * @param intervals 时间区间数组
      * @returns 合并后的时间区间数组
      */
-    private _mergeIntervals(intervals: Array<{ start: number; end: number }>): Array<{ start: number; end: number }> {
+    private _mergeIntervals(
+        intervals: Array<{ start: number; end: number }>
+    ): Array<{ start: number; end: number }> {
         if (intervals.length === 0) {
             return [];
         }
@@ -673,7 +726,9 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
         );
 
         if (result.length === 0) {
-            throw new Error(`Failed to retrieve session with id ${id}. Session may have been deleted or does not exist.`);
+            throw new Error(
+                `Failed to retrieve session with id ${id}. Session may have been deleted or does not exist.`
+            );
         }
 
         return this.deserializeRecordJsonFields(result[0]);
@@ -691,11 +746,13 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
             const db = await BaseService.getDatabase(this.config.databaseName);
             const softDeleteCondition = this.buildSoftDeleteWhere(false);
 
-            const result = await executeSelect<{
-                total_sessions: number;
-                total_reading_time: number;
-                total_characters_read: number;
-            }[]>(
+            const result = await executeSelect<
+                {
+                    total_sessions: number;
+                    total_reading_time: number;
+                    total_characters_read: number;
+                }[]
+            >(
                 db,
                 this.config.databaseName,
                 `SELECT 
@@ -742,11 +799,13 @@ export class ReadingSessionService extends BaseService<ReadingSession, NewReadin
             const db = await BaseService.getDatabase(this.config.databaseName);
             const softDeleteCondition = this.buildSoftDeleteWhere(false);
 
-            const result = await executeSelect<{
-                total_sessions: number;
-                total_reading_time: number;
-                total_characters_read: number;
-            }[]>(
+            const result = await executeSelect<
+                {
+                    total_sessions: number;
+                    total_reading_time: number;
+                    total_characters_read: number;
+                }[]
+            >(
                 db,
                 this.config.databaseName,
                 `SELECT 

@@ -1,5 +1,12 @@
 // 类型导入
-import type { Book, NewBook, BookUpdate, BookQueryOptions, BookStatistics, ReadingProgress } from '../../core/types/books';
+import type {
+    Book,
+    NewBook,
+    BookUpdate,
+    BookQueryOptions,
+    BookStatistics,
+    ReadingProgress
+} from '../../core/types/books';
 import type { DatabaseResult } from '../../core/types';
 
 // 值导入
@@ -34,15 +41,19 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
             tableName: 'books',
             defaultSortField: 'added_at',
             sortFieldMap: {
-                'title': 'title',
-                'author': 'author',
-                'addedAt': 'added_at',
-                'lastReadAt': 'last_read_at',
-                'rating': 'rating'
+                title: 'title',
+                author: 'author',
+                addedAt: 'added_at',
+                lastReadAt: 'last_read_at',
+                rating: 'rating'
             },
             allowedUpdateFields: booksAllowedUpdateFields,
             jsonFields: [
-                { fieldName: 'current_progress', defaultValue: BOOKS_DEFAULTS.currentProgress, nullable: false },
+                {
+                    fieldName: 'current_progress',
+                    defaultValue: BOOKS_DEFAULTS.currentProgress,
+                    nullable: false
+                },
                 { fieldName: 'tags', defaultValue: BOOKS_DEFAULTS.tags, nullable: false },
                 { fieldName: 'reader_settings', defaultValue: {}, nullable: true }
             ]
@@ -67,7 +78,10 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
      * @param includeDeleted 是否包含已删除记录，默认 false
      * @returns 书籍记录
      */
-    static async getById(id: number, includeDeleted: boolean = false): Promise<DatabaseResult<Book>> {
+    static async getById(
+        id: number,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<Book>> {
         return BookService.getInstance().getById(id, includeDeleted);
     }
 
@@ -96,7 +110,10 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
      * @param includeDeleted 是否包含已删除记录，默认 false
      * @returns 书籍列表
      */
-    static async list(options?: BookQueryOptions, includeDeleted: boolean = false): Promise<DatabaseResult<Book[]>> {
+    static async list(
+        options?: BookQueryOptions,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<Book[]>> {
         return BookService.getInstance().list(options, includeDeleted);
     }
 
@@ -106,7 +123,10 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
      * @param includeDeleted 是否包含已删除记录，默认 false
      * @returns 总数
      */
-    static async getCount(options?: BookQueryOptions, includeDeleted: boolean = false): Promise<DatabaseResult<number>> {
+    static async getCount(
+        options?: BookQueryOptions,
+        includeDeleted: boolean = false
+    ): Promise<DatabaseResult<number>> {
         return BookService.getInstance().getCount(options, includeDeleted);
     }
 
@@ -222,7 +242,11 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
     ): void {
         // 搜索条件
         if (options?.search) {
-            const searchCondition = buildSearchCondition(options.search, ['title', 'author'], escapeLikeQuery);
+            const searchCondition = buildSearchCondition(
+                options.search,
+                ['title', 'author'],
+                escapeLikeQuery
+            );
             if (searchCondition.condition) {
                 conditions.push(searchCondition.condition);
                 params.push(...searchCondition.params);
@@ -290,7 +314,7 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
                 serializeJSON(tags),
                 input.rating || null,
                 input.notes || null,
-                input.addedAt || Math.floor(Date.now() / 1000),
+                input.addedAt || Math.floor(Date.now() / 1000)
             ]
         };
     }
@@ -466,9 +490,9 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
             const softDeleteCondition = this.buildSoftDeleteWhere(false);
 
             // 使用 JSON1 扩展的 json_each 函数进行精确匹配
-            const conditions = tags.map(() =>
-                `EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value = ?)`
-            ).join(' OR ');
+            const conditions = tags
+                .map(() => `EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value = ?)`)
+                .join(' OR ');
             const params = tags;
 
             const result = await executeSelect<{ id: number }[]>(
@@ -482,7 +506,7 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
                 }
             );
 
-            return { success: true, data: result.map(r => r.id) };
+            return { success: true, data: result.map((r) => r.id) };
         } catch (error) {
             return BaseService.handleError(error, this.config.databaseName);
         }
@@ -542,10 +566,7 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
         try {
             // 检查文件格式是否支持
             if (!isSupportFormat(path)) {
-                throw new DatabaseError(
-                    `不支持的文件类型: ${path}`,
-                    'UNSUPPORTED_FILE_FORMAT'
-                );
+                throw new DatabaseError(`不支持的文件类型: ${path}`, 'UNSUPPORTED_FILE_FORMAT');
             }
 
             // 检查书籍是否已存在
@@ -569,7 +590,7 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
                 title: title,
                 author: null,
                 format: format,
-                storageType: 'filesystem',
+                storageType: 'filesystem'
             });
         } catch (error) {
             return BaseService.handleError(error, this.config.databaseName);
@@ -592,7 +613,7 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
 
     // /**
     //  * 更新阅读进度
-    //  * 
+    //  *
     //  * 注意：如果需要同时创建或更新阅读会话，建议使用事务包装多个操作
     //  * 以确保数据一致性（参考 Transaction 类）
     //  * @param id 书籍 ID

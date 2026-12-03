@@ -56,8 +56,7 @@
                         <SelectTrigger>
                             {arrowKeyNavigationModeOptions.find(
                                 (option) =>
-                                    option.value ===
-                                    $currentReaderSettings.arrowKeyNavigationMode
+                                    option.value === $currentReaderSettings.arrowKeyNavigationMode
                             )?.label ?? '选择导航方式'}
                         </SelectTrigger>
                         <SelectContent>

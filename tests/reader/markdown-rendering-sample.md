@@ -85,7 +85,6 @@ function formatProgress(book: Book): string {
 
 ![本地图片占位](./imgs/markdown-sample-image.png '图片标题')
 
-
 ## 数学公式
 
 行内公式：当 $a^2 + b^2 = c^2$ 时，可以用来检查 inline math 的基线位置。

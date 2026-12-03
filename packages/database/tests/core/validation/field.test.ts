@@ -124,7 +124,9 @@ describe('field validation', () => {
             const clauses = ['title = ?', 'invalid format'];
             const allowedFields = ['title', 'author'];
             expect(() => validateUpdateClauses(clauses, allowedFields)).toThrow(DatabaseError);
-            expect(() => validateUpdateClauses(clauses, allowedFields)).toThrow('Invalid update clause format');
+            expect(() => validateUpdateClauses(clauses, allowedFields)).toThrow(
+                'Invalid update clause format'
+            );
         });
 
         it('应该抛出错误当字段名无效', () => {
@@ -140,4 +142,3 @@ describe('field validation', () => {
         });
     });
 });
-

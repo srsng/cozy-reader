@@ -353,7 +353,6 @@ export class CommandService<Context extends CommandExecutionContext = CommandExe
             error
         };
     }
-
 }
 
 /** 开发和测试环境阻止重复注册，生产环境降级为告警。 */

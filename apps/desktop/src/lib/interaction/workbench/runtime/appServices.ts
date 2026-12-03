@@ -17,10 +17,7 @@ import { KeybindingManager } from '$lib/interaction/kernel/keybindings';
 import { MenuService } from '$lib/interaction/kernel/menus';
 import type { InteractionBuilder, InteractionContribution } from '$lib/interaction/contributions';
 import { createDefaultAppContributions } from '$lib/interaction/contributions';
-import {
-    createCommandPaletteQuery,
-    createTitleBarQuery
-} from '../queries';
+import { createCommandPaletteQuery, createTitleBarQuery } from '../queries';
 import { createDefaultCommandContext } from '../adapters/defaultCommandContext';
 import type { WorkbenchFacade } from '../facade';
 
@@ -199,7 +196,8 @@ export function createAppServices({
         titleBarQuery,
         inspectCommand: (invocation) => commandRouter.inspectInvocation(invocation),
         executeCommandDetailed: (invocation) => commandRouter.executeInvocationDetailed(invocation),
-        executeMenuContributionDetailed: (contribution) => menuService.executeDetailed(contribution),
+        executeMenuContributionDetailed: (contribution) =>
+            menuService.executeDetailed(contribution),
         dispatchKeybindingEvent: (event) => keybindingManager.dispatchKeyboardEvent(event)
     };
 
