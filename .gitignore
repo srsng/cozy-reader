@@ -28,6 +28,7 @@ vite.config.ts.timestamp-*
 
 # Paraglide
 src/lib/paraglide
+/project.inlang/
 
 *storybook.log
 storybook-static

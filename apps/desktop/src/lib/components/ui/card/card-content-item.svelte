@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { HTMLAttributes } from 'svelte/elements';
-    import { cn, type WithElementRef } from '$lib/utils.js';
+    import { cn, type WithElementRef } from '$lib/utils';
     import { Label } from '$lib/components/ui/label';
 
     let {

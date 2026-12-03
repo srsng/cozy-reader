@@ -23,6 +23,7 @@
 - `pnpm test:desktop`：运行桌面端测试。
 - `pnpm test:database`：运行数据库包测试。
 - `pnpm check:desktop`：对桌面端运行 `svelte-check`。
+- `pnpm check:database`：对数据库包运行 `tsc --noEmit` 类型检查。
 - `pnpm format`：使用 Prettier 格式化仓库。
 - `pnpm db:gen`：在 schema 变更后生成 Drizzle 迁移。
 - `pnpm ts-rs:gen`：重新生成 Rust 导出的 TypeScript 绑定。

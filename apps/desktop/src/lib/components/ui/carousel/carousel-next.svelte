@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { WithoutChildren } from 'bits-ui';
     import { getEmblaContext } from './context.js';
-    import { cn } from '$lib/utils.js';
+    import { cn } from '$lib/utils';
     import { Button, type Props } from '$lib/components/ui/button/index.js';
     import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 

@@ -1,7 +1,7 @@
 <script lang="ts" module>
     import type { Book } from '@cozy-reader/database';
     import { Trash2 } from 'lucide-svelte';
-    import { cn } from '$lib/utils.js';
+    import { cn } from '$lib/utils';
     import { Button } from '$components/ui/button';
 
     interface Props {

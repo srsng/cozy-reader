@@ -1,7 +1,7 @@
 <script lang="ts" module>
     import { mergeProps } from 'bits-ui';
     import { writeClipboard } from '$lib/backend/clipboard';
-    import { cn } from '$lib/utils.js';
+    import { cn } from '$lib/utils';
     import * as Tooltip from '$ui/tooltip';
     import { Link as LinkIcon } from 'lucide-svelte';
     import type { Snippet } from 'svelte';

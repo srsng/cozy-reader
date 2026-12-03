@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Pagination as PaginationPrimitive } from 'bits-ui';
-    import { cn } from '$lib/utils.js';
+    import { cn } from '$lib/utils';
     import { buttonVariants, type ButtonSize } from '$lib/components/ui/button/index.js';
     let {
         ref = $bindable(null),
