@@ -6,8 +6,12 @@
 import { readerStore } from '../stores/readerStore';
 import { bookDataStore } from '../stores/bookDataStore';
 import type { FoliateViewElement } from '../types';
-import type { ScrollSource } from './useIframeEvents';
 import type { ReaderSettings } from '../settings';
+
+/**
+ * 滚动源类型
+ */
+export type ScrollSource = 'touch' | 'mouse';
 
 /**
  * 分页方向

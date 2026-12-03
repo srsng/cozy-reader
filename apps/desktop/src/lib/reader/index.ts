@@ -133,5 +133,3 @@ export {
 // Hooks
 export { useTextSelector } from './hooks/useTextSelector';
 export { useAutoSaveBookCover } from './hooks/useAutoSaveBookCover';
-export { useBooksManager } from './hooks/useBooksManager';
-export type { BooksManagerOptions } from './hooks/useBooksManager';

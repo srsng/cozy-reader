@@ -48,5 +48,11 @@ export function useScrollToItem(
         viewRefElement = node;
     };
 
-    return { isCurrent, viewRef };
+    // getter 保持 $derived 的响应性，避免返回时捕获初始值（state_referenced_locally）
+    return {
+        get isCurrent() {
+            return isCurrent;
+        },
+        viewRef
+    };
 }
