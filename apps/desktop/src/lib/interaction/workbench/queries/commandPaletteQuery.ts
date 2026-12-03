@@ -1,6 +1,13 @@
+import type { CommandInvocation } from '$lib/interaction/kernel/commands';
+import { KeybindingUtils, type StaticKeybinding } from '$lib/interaction/kernel/keybindings';
 import { MenuId, type MenuContribution, type MenuService } from '$lib/interaction/kernel/menus';
-import type { Disposable } from '$lib/utils/disposable';
-import type { ShortcutQuery } from './shortcutQuery';
+import { DisposableStore, type Disposable } from '$lib/utils/disposable';
+
+/** 命令面板读取 keybinding 展示 label 所需的最小注册表接口。 */
+type CommandPaletteKeybindingRegistry = {
+    getKeybindingsForInvocation(invocation: CommandInvocation): readonly StaticKeybinding[];
+    onDidChange(listener: () => void): Disposable;
+};
 
 /** 命令面板可渲染条目。 */
 export type CommandPaletteItem = {
@@ -11,7 +18,7 @@ export type CommandPaletteItem = {
     keywords: readonly string[];
     enabled: boolean;
     toggled: boolean;
-    shortcut?: string;
+    keybindingLabel?: string;
     keepOpen?: boolean;
     searchText: string;
     contribution: MenuContribution;
@@ -26,19 +33,24 @@ export type CommandPaletteQuery = {
 /** 创建命令面板查询，数据来源限定为菜单与快捷键服务。 */
 export function createCommandPaletteQuery({
     menuService,
-    shortcutQuery
+    keybindingRegistry
 }: {
     menuService: MenuService;
-    shortcutQuery: ShortcutQuery;
+    keybindingRegistry: CommandPaletteKeybindingRegistry;
 }): CommandPaletteQuery {
     return {
         getItems() {
             return menuService
                 .getVisibleItems(MenuId.CommandPalette)
-                .map((contribution) => toCommandPaletteItem(contribution, menuService, shortcutQuery));
+                .map((contribution) =>
+                    toCommandPaletteItem(contribution, menuService, keybindingRegistry)
+                );
         },
         onDidChange(listener) {
-            return menuService.onDidChange(listener);
+            const disposables = new DisposableStore();
+            disposables.add(menuService.onDidChange(listener));
+            disposables.add(keybindingRegistry.onDidChange(listener));
+            return disposables;
         }
     };
 }
@@ -47,7 +59,7 @@ export function createCommandPaletteQuery({
 function toCommandPaletteItem(
     contribution: MenuContribution,
     menuService: MenuService,
-    shortcutQuery: ShortcutQuery
+    keybindingRegistry: CommandPaletteKeybindingRegistry
 ): CommandPaletteItem {
     const title = menuService.getDisplayTitle(contribution);
     const description = menuService.getDisplayDescription(contribution);
@@ -61,10 +73,20 @@ function toCommandPaletteItem(
         keywords,
         enabled: menuService.canExecute(contribution),
         toggled: menuService.isToggled(contribution),
-        shortcut:
-            shortcutQuery.getPrimaryShortcut(contribution.invocation) ?? contribution.defaultShortcut,
+        keybindingLabel: getPrimaryKeybindingLabel(keybindingRegistry, contribution.invocation),
         keepOpen: contribution.keepOpen,
         searchText: [title, description, ...keywords].filter(Boolean).join(' '),
         contribution
     };
+}
+
+/** 返回命令调用的首选 keybinding 展示文本。 */
+function getPrimaryKeybindingLabel(
+    keybindingRegistry: CommandPaletteKeybindingRegistry,
+    invocation: CommandInvocation
+): string | undefined {
+    const keybinding = keybindingRegistry.getKeybindingsForInvocation(invocation)[0];
+    if (!keybinding) return undefined;
+
+    return KeybindingUtils.combinationToString(keybinding.combination);
 }

@@ -25,7 +25,6 @@
 - `executeCommandDetailed(invocation)`
 - `executeMenuContributionDetailed(contribution)`
 - `dispatchKeybindingEvent(event)`
-- `shortcutQuery`
 - `commandPaletteQuery`
 - `titleBarQuery`
 

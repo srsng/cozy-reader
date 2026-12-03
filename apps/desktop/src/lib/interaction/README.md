@@ -83,7 +83,7 @@ flowchart LR
 
     subgraph Workbench["workbench"]
         WAdapters["adapters\n默认 CommandContext 适配"]
-        WQueries["queries\ncommand palette / shortcut / titlebar"]
+        WQueries["queries\ncommand palette / titlebar"]
         WRuntime["runtime\ncreateAppServices / WORKBENCH"]
     end
 

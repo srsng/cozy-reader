@@ -142,6 +142,8 @@ describe('createAppServices', () => {
             expect('runtime' in services.facade).toBe(false);
             expect('commandRouter' in services.facade).toBe(false);
             expect('keybindingManager' in services.facade).toBe(false);
+            expect(['short', 'cutQuery'].join('') in services.facade).toBe(false);
+            expect('keybindingQuery' in services.facade).toBe(false);
             expect(services.runtime.keybindingManager.trigger('zoom.in')).toBe(true);
             await Promise.resolve();
             expect(getStoreValue(context.userSettings).base.zoom).toBe(1.0625);

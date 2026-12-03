@@ -1,5 +1,5 @@
 export * from './contextGuards';
-export * from './defaultBrowserShortcuts';
+export * from './blockedWebviewKeybindings';
 export * from './iframeKeybindingBridge';
 export * from './keybindingListener';
 export * from './keybindingManager';

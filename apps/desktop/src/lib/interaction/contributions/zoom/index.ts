@@ -34,7 +34,6 @@ export const zoomActionDefinitions = defineActions([
             {
                 menu: MenuId.CommandPalette,
                 order: 200,
-                defaultShortcut: 'Ctrl+=',
                 keepOpen: true
             }
         ],
@@ -62,7 +61,6 @@ export const zoomActionDefinitions = defineActions([
             {
                 menu: MenuId.CommandPalette,
                 order: 201,
-                defaultShortcut: 'Ctrl+-',
                 keepOpen: true
             }
         ],
@@ -87,7 +85,6 @@ export const zoomActionDefinitions = defineActions([
             {
                 menu: MenuId.CommandPalette,
                 order: 202,
-                defaultShortcut: 'Ctrl+0',
                 keepOpen: true
             }
         ],

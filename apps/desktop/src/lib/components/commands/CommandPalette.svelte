@@ -129,8 +129,8 @@
                                     </span>
                                 {/if}
                             </div>
-                            {#if command.shortcut}
-                                <Command.Shortcut>{command.shortcut}</Command.Shortcut>
+                            {#if command.keybindingLabel}
+                                <Command.Shortcut>{command.keybindingLabel}</Command.Shortcut>
                             {/if}
                         </Command.Item>
                     {/each}

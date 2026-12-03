@@ -34,7 +34,6 @@ export type MenuContribution = {
     description?: string;
     category: MenuCategory;
     keywords?: readonly string[];
-    defaultShortcut?: string;
     when?: string;
     enablement?: string;
     keepOpen?: boolean;

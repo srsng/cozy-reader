@@ -80,7 +80,7 @@
 ### UI 数据消费
 
 - 命令面板、标题栏、快捷键展示等 UI，只读数据优先通过 query facade 获取。
-- 如果组件需要跨 `menu + shortcut + context` 等多个交互子系统聚合展示数据，应先补 `workbench/queries`，再改 UI。
+- 如果组件需要跨 `menu + keybinding + context` 等多个交互子系统聚合展示数据，应先补 `workbench/queries`，再改 UI。
 - 组件执行菜单贡献时应通过 `WORKBENCH.executeMenuContributionDetailed()`，并由调用点根据 detailed result 决定反馈策略。
 
 ## 文档要求

@@ -17,12 +17,14 @@ import type {
 import { KeybindingListener } from './keybindingListener';
 import { KeybindingResolver } from './keybindingResolver';
 import { userKeybindingRuleToStaticKeybinding } from './userKeybindings';
-import { isBlockedBrowserShortcut } from './defaultBrowserShortcuts';
+import { isBlockedWebviewKeybinding } from './blockedWebviewKeybindings';
 
 type CommandExecutor = {
     inspectInvocation(invocation: CommandInvocation): CommandInspectionResult;
     executeInvocationDetailed(invocation: CommandInvocation): Promise<CommandExecutionResult>;
 };
+
+type Listener = () => void;
 
 /**
  * 快捷键注册、解析与分发管理器。
@@ -38,6 +40,7 @@ export class KeybindingManager {
     private textInputFocusUpdater: ((focused: boolean) => void) | undefined;
     private nextRegistrationOrder = 0;
     private resolver = new KeybindingResolver();
+    private readonly listeners = new Set<Listener>();
 
     constructor() {
         this.keybindingListener = new KeybindingListener();
@@ -58,10 +61,12 @@ export class KeybindingManager {
     register(keybinding: StaticKeybinding): Disposable {
         const registeredKeybinding = this.withRegistrationOrder(keybinding);
         this.featureKeybindings.set(registeredKeybinding.id, registeredKeybinding);
+        this.emitChange();
 
         return toDisposable(() => {
             if (this.featureKeybindings.get(registeredKeybinding.id) === registeredKeybinding) {
                 this.featureKeybindings.delete(registeredKeybinding.id);
+                this.emitChange();
             }
         });
     }
@@ -114,7 +119,9 @@ export class KeybindingManager {
 
     /** 按 id 取消默认快捷键注册。 */
     unregister(id: string): void {
-        this.featureKeybindings.delete(id);
+        if (this.featureKeybindings.delete(id)) {
+            this.emitChange();
+        }
     }
 
     /** 批量注册默认快捷键；任一注册失败会回滚本批次。 */
@@ -135,11 +142,19 @@ export class KeybindingManager {
         const previousRules = this.currentUserRules;
         const nextRules = [...rules];
         this.currentUserRules = nextRules;
+        this.emitChange();
 
         return toDisposable(() => {
             if (this.currentUserRules !== nextRules) return;
             this.currentUserRules = previousRules;
+            this.emitChange();
         });
+    }
+
+    /** 订阅合成后快捷键集合的失效通知。 */
+    onDidChange(listener: Listener): Disposable {
+        this.listeners.add(listener);
+        return toDisposable(() => this.listeners.delete(listener));
     }
 
     /** 返回默认快捷键与用户规则合并后的有效快捷键。 */
@@ -188,9 +203,15 @@ export class KeybindingManager {
 
     /** 停止监听并清空注册状态。 */
     destroy(): void {
-        this.stopListening();
+        this.keybindingListener.destroy();
         this.featureKeybindings.clear();
         this.currentUserRules = [];
+        this.listeners.clear();
+    }
+
+    /** 发送快捷键集合失效通知。 */
+    private emitChange(): void {
+        this.listeners.forEach((listener) => listener());
     }
 
     /** 将底层监听器事件接入解析流程。 */
@@ -206,7 +227,7 @@ export class KeybindingManager {
 
         const matchedKeybinding = this.findMatch(combination);
         if (!matchedKeybinding || !this.canExecuteKeybinding(matchedKeybinding)) {
-            if (isBlockedBrowserShortcut(combination)) {
+            if (isBlockedWebviewKeybinding(combination)) {
                 this.preventBrowserDefault(context);
             }
             return;

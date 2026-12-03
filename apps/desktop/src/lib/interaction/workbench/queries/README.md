@@ -6,13 +6,11 @@
 
 当前包含：
 
-1. `ShortcutQuery`：读取命令调用的主快捷键展示文本
-2. `CommandPaletteQuery`：为命令面板聚合可直接渲染的数据
-3. `TitleBarQuery`：为标题栏运行态与配置页聚合纯 descriptor 与菜单状态
+1. `CommandPaletteQuery`：为命令面板聚合可直接渲染的数据，并从 keybinding registry 派生 `keybindingLabel`
+2. `TitleBarQuery`：为标题栏运行态与配置页聚合纯 descriptor 与菜单状态
 
 ## 公开接口
 
-- `createShortcutQuery()`
 - `createCommandPaletteQuery()`
 - `createTitleBarQuery()`
 
@@ -20,7 +18,7 @@
 
 - `workbench/runtime` 创建 query facade 并随 `WORKBENCH` 暴露给 UI。
 - query 只读取 kernel 服务当前状态，不负责注册 contribution。
-- UI 需要跨命令、菜单、快捷键聚合展示时，应先扩展 query facade。
+- UI 需要跨命令、菜单、keybinding 聚合展示时，应先扩展 query facade。
 - `TitleBarQuery` 只返回 id、标题、分类、iconId、菜单状态等纯数据，不持有 Svelte 组件或图标组件。
 
 ## 依赖方向
@@ -34,6 +32,6 @@
 
 - 命令执行逻辑
 - 菜单注册逻辑
-- 快捷键注册逻辑
+- keybinding 注册逻辑
 - feature contribution 定义
 - Svelte 组件、组件注册表或 UI 图标组件

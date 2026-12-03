@@ -135,7 +135,6 @@ export const windowActionDefinitions = defineActions([
             {
                 menu: MenuId.CommandPalette,
                 order: 301,
-                defaultShortcut: 'Ctrl+Shift+T',
                 toggled: {
                     when: ContextKey.WindowAlwaysOnTop,
                     title: '取消置顶'
@@ -176,7 +175,6 @@ export const windowActionDefinitions = defineActions([
             {
                 menu: MenuId.CommandPalette,
                 order: 302,
-                defaultShortcut: 'F11',
                 toggled: {
                     when: ContextKey.WindowFullscreen,
                     title: '退出全屏'

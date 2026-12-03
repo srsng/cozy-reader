@@ -33,6 +33,25 @@
     - `workbench` 只负责应用级装配、query 和 UI-facing facade。
     - UI 只负责展示、用户反馈和最终交互体验。
 
+## Keybinding 与 Shortcut 命名边界
+
+`keybinding` 是交互领域模型，负责按键组合注册、解析、优先级、用户覆盖、禁用、事件分发和命令执行。中文文档可称为“快捷键”，但代码中的交互领域命名应以 `keybinding` 为准。
+
+`shortcut` 只表示 UI 组件或第三方组件 API 中的展示术语，不作为 `interaction` 领域模型名。
+
+统一命名的动机是消除双事实来源：菜单贡献曾可手写 `defaultShortcut` 展示文本，与 action 注册的真实 keybinding 表达同一件事。一旦用户覆盖、禁用或平台选择了不同组合键，手写文本就会与真实绑定状态脱节。因此展示文本只能从合成后的 keybinding 集合派生；没有真实 keybinding 的命令不展示伪快捷键，这是预期行为而非回归。
+
+约束：
+
+1. `interaction` 领域层不提供 `ShortcutQuery`、`shortcutQuery` 或 `createShortcutQuery()`。
+2. `WorkbenchFacade` 不暴露独立的 `shortcutQuery` 或无真实调用点的 `keybindingQuery`。
+3. 命令面板条目字段使用 `keybindingLabel`，不使用 `shortcut`。
+4. `MenuContribution` 和 action definition 不提供 `defaultShortcut`；菜单贡献不能手写快捷键展示兜底文本。
+5. 快捷键展示文本只能从 `KeybindingManager` 合成后的有效 keybinding 集合派生。
+6. UI 组件 API 可以保留 `Command.Shortcut` 等 slot / 组件命名；这是展示层 API，不改变领域模型命名。
+7. WebView 中需要屏蔽的浏览器内建组合键按 keybinding 语义命名，例如 `blockedWebviewKeybindings` 和 `isBlockedWebviewKeybinding()`。
+8. 检查命名边界时应以 `apps/desktop/src/lib/interaction/**` 等领域路径为准，不用全仓库 `rg shortcut` 作为硬性准入条件。
+
 ## 总体结构
 
 ```text
@@ -133,7 +152,7 @@ flowchart LR
 1. 创建 app 级交互运行时。
 2. 注册默认全局 contributions。
 3. 暴露 `WORKBENCH` public facade。
-4. 暴露 command palette、shortcut、titlebar 等 query facade。
+4. 暴露 command palette、titlebar 等 query facade。
 5. 隔离 runtime/bootstrap 所需 raw services。
 
 不负责：
@@ -151,7 +170,6 @@ flowchart LR
 
 ```ts
 type WorkbenchFacade = {
-    shortcutQuery: ShortcutQuery;
     commandPaletteQuery: CommandPaletteQuery;
     titleBarQuery: TitleBarQuery;
     inspectCommand(invocation: CommandInvocation): CommandInspectionResult;
@@ -412,6 +430,33 @@ type CommandExecutionStage =
 
 `KeybindingManager` 管理快捷键注册、用户覆盖、禁用规则、事件分发和执行结果上报。
 
+### 命名与展示派生
+
+命令面板展示快捷键时，不维护第二套 shortcut 数据源。`CommandPaletteQuery` 直接从 keybinding registry 的窄接口读取：
+
+```ts
+type CommandPaletteKeybindingRegistry = {
+    getKeybindingsForInvocation(invocation: CommandInvocation): readonly StaticKeybinding[];
+    onDidChange(listener: () => void): Disposable;
+};
+```
+
+展示字段为：
+
+```ts
+keybindingLabel?: string;
+```
+
+派生规则：
+
+1. 对每个菜单项的 command invocation 调用 `getKeybindingsForInvocation(invocation)`。
+2. 使用返回集合中的第一个 keybinding 作为 primary。
+3. `keybindingLabel` 由 primary keybinding 的组合键格式化得到。
+4. 没有有效 keybinding 时不展示 label。
+5. 用户禁用 primary 后，如果同一 invocation 仍有其他有效 keybinding，则按合成结果自然 fallback；如果没有，则不展示 label。
+
+`getKeybindingsForInvocation()` 的排序语义同时决定展示 primary：`user` 优先于 `feature/default/legacy`，同 source 下后注册优先。命令面板展示的是“命令绑定了哪些按键”，不按当前 context 或 `when` 过滤；即使某个 keybinding 在命令面板打开时被 keydown pipeline guard 阻止，命令面板仍可以展示它的 label。
+
 ### 生命周期分层
 
 快捷键分两层管理：
@@ -426,6 +471,46 @@ type CommandExecutionStage =
 3. 动态 feature dispose 只移除 feature/default 层。
 4. 用户规则保留，等待同 id feature 重新注册后继续生效。
 5. 没有对应 feature/default 的纯用户规则应使用 `user-` 或 `user.` 前缀 id。
+
+### 用户规则来源
+
+用户 keybinding 规则的唯一持久化来源是 `UserSettings.keybindings.rules`：
+
+```ts
+keybindings: {
+    rules: UserKeybindingRule[];
+}
+```
+
+settings store 通过 runtime projection 应用到 `KeybindingManager`。`KeybindingManager` 保存的用户规则只是运行时派生状态，用于解析、屏蔽和展示查询；它不负责加载、保存或定义第二套 keybinding store。
+
+### 变更事件
+
+`KeybindingManager.onDidChange()` 是 invalidation 信号，只表示调用方应重新读取 keybinding 派生数据。
+
+触发规则：
+
+1. `register()` 成功写入后触发。
+2. register disposable 真实删除当前注册对象时触发。
+3. `unregister(id)` 只有实际删除了 id 时触发。
+4. `applyUserKeybindingRules(rules)` 设置新 rules 后触发，不做深比较。
+5. user rules disposable 只有真实回滚当前 rules 时触发。
+6. `registerKeybindings()` 复用单个 `register()` 的语义，批量注册期间允许多次触发。
+7. `destroy()` 只做 teardown，不触发 change，并清理 listener。
+
+明显 no-op 不触发 change，例如注销不存在的 id、旧 disposable 尝试删除已被覆盖的注册对象、过期 user rules disposable 回滚失败、listener 自身已 dispose。
+
+### Action 注册与查询可见性
+
+action definition 装配顺序为：
+
+1. commands
+2. keybindings
+3. menus
+
+该顺序只保证菜单贡献对 query 可见时，对应 keybinding 已经注册并可被命令面板读取。它不引入 action 注册事务、跨服务批处理或 query 层 microtask coalescing。`onDidChange()` 仍只是 invalidation；调用方不能依赖某次 keybinding change 发生时菜单已经可见。
+
+取舍理由：命令是菜单与 keybinding 的共同依赖，必须先注册；菜单注册会立即触发 query change，因此 keybinding 必须早于菜单，否则菜单可见瞬间读不到 label。事务或批处理能把装配收敛为单次通知，但会把装配语义扩散到多个 kernel service，复杂度超过展示派生本身的需要。
 
 ### 执行语义
 
@@ -457,8 +542,7 @@ type CommandExecutor = {
 当前 query：
 
 1. `commandPaletteQuery`
-2. `shortcutQuery`
-3. `titleBarQuery`
+2. `titleBarQuery`
 
 规则：
 
@@ -466,6 +550,9 @@ type CommandExecutor = {
 2. query 不 import `$lib/components/**`。
 3. 标题栏静态组件注册表留在 UI 层。
 4. UI 聚合展示数据时优先使用 query facade，而不是自行读取多个 kernel service。
+5. `commandPaletteQuery` 同时订阅 menu 与 keybinding 变更，并在任一来源变化时通知调用方重新读取。
+6. `commandPaletteQuery` 可以依赖 keybinding registry 的窄接口，但普通 UI 不能直接访问 raw `KeybindingManager`。
+7. 不新增独立 shortcut query；只有出现第二个真实 keybinding 展示调用点时，才考虑抽出新的 query facade。
 
 ## 错误分类
 
@@ -591,6 +678,7 @@ type CommandExecutor = {
 3. 用 `enablement` 控制菜单层可执行性。
 4. 用 command inspection 表达命令层不可执行原因。
 5. UI 执行时调用 `executeMenuContributionDetailed()`。
+6. 不在菜单贡献中手写快捷键 label；需要展示快捷键时，必须注册真实 keybinding，由 query 从合成结果派生。
 
 ### 新增快捷键
 

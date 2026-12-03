@@ -19,7 +19,6 @@ import type { InteractionBuilder, InteractionContribution } from '$lib/interacti
 import { createDefaultAppContributions } from '$lib/interaction/contributions';
 import {
     createCommandPaletteQuery,
-    createShortcutQuery,
     createTitleBarQuery
 } from '../queries';
 import { createDefaultCommandContext } from '../adapters/defaultCommandContext';
@@ -83,10 +82,9 @@ export function createAppServices({
 
     const keybindingManager = new KeybindingManager();
     const menuService = new MenuService(commandRouter, contextKeys);
-    const shortcutQuery = createShortcutQuery(keybindingManager);
     const commandPaletteQuery = createCommandPaletteQuery({
         menuService,
-        shortcutQuery
+        keybindingRegistry: keybindingManager
     });
     const titleBarQuery = createTitleBarQuery(menuService);
 
@@ -197,7 +195,6 @@ export function createAppServices({
     };
 
     const facade: WorkbenchFacade = {
-        shortcutQuery,
         commandPaletteQuery,
         titleBarQuery,
         inspectCommand: (invocation) => commandRouter.inspectInvocation(invocation),

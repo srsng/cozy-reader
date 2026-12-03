@@ -94,6 +94,87 @@ function createCommandExecutor({
 }
 
 describe('KeybindingManager', () => {
+    it('emits changes for registration updates and skips stale or missing registrations', () => {
+        const manager = new KeybindingManager();
+        const listener = vi.fn();
+        const listenerDisposable = manager.onDidChange(listener);
+
+        const firstDisposable = manager.register(baseKeybinding);
+        expect(listener).toHaveBeenCalledTimes(1);
+
+        manager.register({
+            ...baseKeybinding,
+            name: '自定义放大',
+            source: 'user'
+        });
+        expect(listener).toHaveBeenCalledTimes(2);
+
+        firstDisposable.dispose();
+        expect(listener).toHaveBeenCalledTimes(2);
+
+        manager.unregister('missing');
+        expect(listener).toHaveBeenCalledTimes(2);
+
+        manager.unregister('zoom.in');
+        expect(listener).toHaveBeenCalledTimes(3);
+
+        listenerDisposable.dispose();
+        manager.register(baseKeybinding);
+        expect(listener).toHaveBeenCalledTimes(3);
+    });
+
+    it('emits changes for user rule projections and skips stale rollbacks', () => {
+        const manager = new KeybindingManager();
+        const listener = vi.fn();
+        manager.onDidChange(listener);
+
+        const firstDisposable = manager.applyUserKeybindingRules([
+            {
+                id: 'zoom.in',
+                commandId: 'zoom.in',
+                key: 'Ctrl+='
+            }
+        ]);
+        expect(listener).toHaveBeenCalledTimes(1);
+
+        const secondDisposable = manager.applyUserKeybindingRules([
+            {
+                id: 'zoom.out',
+                commandId: 'zoom.out',
+                key: 'Ctrl+-'
+            }
+        ]);
+        expect(listener).toHaveBeenCalledTimes(2);
+
+        firstDisposable.dispose();
+        expect(listener).toHaveBeenCalledTimes(2);
+
+        secondDisposable.dispose();
+        expect(listener).toHaveBeenCalledTimes(3);
+    });
+
+    it('clears state and listeners during destroy without emitting changes', () => {
+        const manager = new KeybindingManager();
+        manager.register(baseKeybinding);
+        manager.applyUserKeybindingRules([
+            {
+                id: 'zoom.out',
+                commandId: 'zoom.out',
+                key: 'Ctrl+-'
+            }
+        ]);
+        const listener = vi.fn();
+        manager.onDidChange(listener);
+
+        manager.destroy();
+
+        expect(listener).not.toHaveBeenCalled();
+        expect(manager.getKeybindings()).toHaveLength(0);
+
+        manager.register(baseKeybinding);
+        expect(listener).not.toHaveBeenCalled();
+    });
+
     it('disposes registered keybindings', () => {
         const manager = new KeybindingManager();
         const disposable = manager.register(baseKeybinding);
@@ -474,7 +555,7 @@ describe('KeybindingManager', () => {
         expect(event.stopPropagation).not.toHaveBeenCalled();
     });
 
-    it('blocks known browser shortcuts even when no command executes', () => {
+    it('blocks known WebView keybindings even when no command executes', () => {
         const manager = new KeybindingManager();
         const executor = createCommandExecutor({ canExecute: false });
         manager.setCommandExecutor(executor);

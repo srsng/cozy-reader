@@ -11,8 +11,7 @@
 ## 公开接口
 
 - `WORKBENCH`：向 Svelte 组件树提供 UI-facing workbench facade 的注入 token
-- `createShortcutQuery()`：创建快捷键查询接口
-- `createCommandPaletteQuery()`：创建命令面板查询接口
+- `createCommandPaletteQuery()`：创建命令面板查询接口，内部从 keybinding registry 派生展示 label
 - `createTitleBarQuery()`：创建标题栏查询接口
 
 `WORKBENCH` facade 提供：
@@ -21,7 +20,6 @@
 - `executeCommandDetailed(invocation)`
 - `executeMenuContributionDetailed(contribution)`
 - `dispatchKeybindingEvent(event)`
-- `shortcutQuery`
 - `commandPaletteQuery`
 - `titleBarQuery`
 

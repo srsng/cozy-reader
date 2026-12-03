@@ -105,8 +105,7 @@ export const navigationActionDefinitions = defineActions([
         menus: [
             {
                 menu: MenuId.CommandPalette,
-                order: 100,
-                defaultShortcut: 'Ctrl+,'
+                order: 100
             },
             {
                 menu: MenuId.TitleBar,

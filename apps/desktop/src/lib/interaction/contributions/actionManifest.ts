@@ -135,44 +135,6 @@ export function registerActionDefinitions<Context extends CommandExecutionContex
         }))
     );
 
-    const menus = actions.flatMap<MenuContribution>((action) =>
-        (action.menus ?? []).map((menu) => {
-            const commandEnablement = combineContextExpressions(
-                action.requires,
-                action.command.enablement
-            );
-            const menuEnablement = combineContextExpressions(
-                action.requires,
-                menu.enablement ?? commandEnablement
-            );
-
-            return {
-                id: menu.id ?? action.id,
-                menu: menu.menu,
-                title: menu.title ?? action.title,
-                description: menu.description ?? action.description,
-                category: menu.category ?? action.category,
-                keywords: menu.keywords ?? action.keywords,
-                defaultShortcut: menu.defaultShortcut,
-                when: combineContextExpressions(action.requires, menu.when),
-                enablement: menuEnablement,
-                keepOpen: menu.keepOpen,
-                order: menu.order,
-                source: menu.source,
-                toggled: menu.toggled,
-                invocation: {
-                    scope: commandScope,
-                    commandId: action.id,
-                    payload: menu.payload,
-                    args: menu.args
-                }
-            };
-        })
-    );
-    if (menus.length > 0) {
-        builder.addMenus(menus);
-    }
-
     const keybindings: StaticKeybinding[] = [];
     actions.forEach((action) => {
         const commandEnablement = combineContextExpressions(
@@ -200,6 +162,43 @@ export function registerActionDefinitions<Context extends CommandExecutionContex
     });
     if (keybindings.length > 0) {
         builder.addKeybindings(keybindings);
+    }
+
+    const menus = actions.flatMap<MenuContribution>((action) =>
+        (action.menus ?? []).map((menu) => {
+            const commandEnablement = combineContextExpressions(
+                action.requires,
+                action.command.enablement
+            );
+            const menuEnablement = combineContextExpressions(
+                action.requires,
+                menu.enablement ?? commandEnablement
+            );
+
+            return {
+                id: menu.id ?? action.id,
+                menu: menu.menu,
+                title: menu.title ?? action.title,
+                description: menu.description ?? action.description,
+                category: menu.category ?? action.category,
+                keywords: menu.keywords ?? action.keywords,
+                when: combineContextExpressions(action.requires, menu.when),
+                enablement: menuEnablement,
+                keepOpen: menu.keepOpen,
+                order: menu.order,
+                source: menu.source,
+                toggled: menu.toggled,
+                invocation: {
+                    scope: commandScope,
+                    commandId: action.id,
+                    payload: menu.payload,
+                    args: menu.args
+                }
+            };
+        })
+    );
+    if (menus.length > 0) {
+        builder.addMenus(menus);
     }
 }
 

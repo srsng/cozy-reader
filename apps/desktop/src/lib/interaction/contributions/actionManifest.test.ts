@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CommandService } from '$lib/interaction/kernel/commands';
 import { ContextKey, ContextKeyService } from '$lib/interaction/kernel/context';
 import { MenuId } from '$lib/interaction/kernel/menus';
-import { ModifierKey } from '$lib/interaction/kernel/keybindings';
+import { ModifierKey, type StaticKeybinding } from '$lib/interaction/kernel/keybindings';
 import { createAppCommandHarness, setAppContextState } from '$lib/testing';
 import type { InteractionBuilder } from './types';
 import { defineAction, registerActionDefinitions, type ActionDefinition } from './actionManifest';
@@ -121,8 +121,7 @@ describe('registerAction', () => {
             menus: [
                 {
                     menu: MenuId.CommandPalette,
-                    order: 1,
-                    defaultShortcut: 'Ctrl+='
+                    order: 1
                 }
             ],
             keybindings: [
@@ -173,6 +172,52 @@ describe('registerAction', () => {
         expect(
             keybindingManager.getKeybindingsForInvocation({ commandId: 'zoom.in' })
         ).toHaveLength(0);
+    });
+
+    it('registers commands, keybindings, and menus in query-safe order', () => {
+        const calls: string[] = [];
+        const exposedKeybindings: StaticKeybinding[] = [];
+        const action: ActionDefinition = {
+            id: 'zoom.in',
+            title: '放大',
+            category: 'zoom',
+            command: { run: vi.fn() },
+            menus: [
+                {
+                    menu: MenuId.CommandPalette
+                }
+            ],
+            keybindings: [
+                {
+                    combination: { key: '=', modifiers: [ModifierKey.Ctrl] }
+                }
+            ]
+        };
+
+        registerActionDefinitions(
+            {
+                addCommands() {
+                    calls.push('commands');
+                },
+                addKeybindings(items) {
+                    calls.push('keybindings');
+                    exposedKeybindings.push(...items);
+                },
+                addMenus(items) {
+                    calls.push('menus');
+                    expect(items).toHaveLength(1);
+                    expect(
+                        exposedKeybindings.some(
+                            (keybinding) => keybinding.commandId === 'zoom.in'
+                        )
+                    ).toBe(true);
+                },
+                addContextProjection() {}
+            },
+            [action]
+        );
+
+        expect(calls).toEqual(['commands', 'keybindings', 'menus']);
     });
 
     it('rolls back command registration when menu registration fails', () => {
