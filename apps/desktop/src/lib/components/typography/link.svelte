@@ -20,14 +20,26 @@
         }
     }
 
+    type LinkChildToken = { type: string; text?: string };
+
     type Props = {
         href: string;
         children: Snippet;
         raw?: string;
         text?: string;
-        tokens?: unknown;
+        tokens?: LinkChildToken[];
         mdSrcPath?: string;
     } & HTMLAnchorAttributes;
+
+    // 徽标图链 [![alt](img)](url)：子 token 仅一个 image（忽略空白 text）时
+    // 不加前缀图标与下划线样式，避免破坏徽标外观
+    function isBadgeLink(tokens: LinkChildToken[] | undefined): boolean {
+        if (!tokens) return false;
+        const meaningful = tokens.filter(
+            (token) => !(token.type === 'text' && !token.text?.trim())
+        );
+        return meaningful.length === 1 && meaningful[0].type === 'image';
+    }
 </script>
 
 <script lang="ts">
@@ -37,16 +49,22 @@
         class: className,
         raw: _raw,
         text: _text,
-        tokens: _tokens,
+        tokens,
         mdSrcPath: _mdSrcPath,
         ...restProps
     }: Props = $props();
+
+    const isBadge = $derived(isBadgeLink(tokens));
 
     const anchorProps = $derived({
         href,
         target: '_blank',
         rel: 'noopener noreferrer',
-        class: cn('text-primary leading-[inherit] underline-offset-4 hover:underline', className),
+        class: cn(
+            'leading-[inherit]',
+            isBadge ? undefined : 'text-primary underline-offset-4 hover:underline',
+            className
+        ),
         onclick: (e: MouseEvent) => handleClick(e, href),
         [MARKDOWN_RAW_TEXT_ATTRIBUTE]: _raw,
         ...restProps
@@ -59,10 +77,12 @@
             {#snippet child({ props })}
                 {@const { type: _type, ...tooltipProps } = props}
                 <a {...mergeProps(anchorProps, tooltipProps)}>
-                    <LinkIcon
-                        aria-hidden="true"
-                        class="text-muted-foreground pointer-events-none mr-1 inline size-3 align-[0.1em]"
-                    />
+                    {#if !isBadge}
+                        <LinkIcon
+                            aria-hidden="true"
+                            class="text-muted-foreground pointer-events-none mr-1 inline size-3 align-[0.1em]"
+                        />
+                    {/if}
                     {@render children()}
                 </a>
             {/snippet}

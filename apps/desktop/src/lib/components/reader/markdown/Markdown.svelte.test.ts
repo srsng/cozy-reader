@@ -128,4 +128,25 @@ describe('Markdown rendering', () => {
         expect(body).not.toContain('mdSrcPath');
         expect(body).not.toContain('mdsrcpath');
     });
+
+    it('renders badge image links without prefix icon and underline styles', () => {
+        const { body } = renderMarkdown(
+            '[![示例徽标](https://img.shields.io/badge/demo-badge-blue)](https://example.com)'
+        );
+
+        expect(body).toContain('<a href="https://example.com"');
+        expect(body).toContain('<img');
+        expect(body).toContain('https://img.shields.io/badge/demo-badge-blue');
+        expect(body).not.toContain('size-3');
+        expect(body).not.toContain('hover:underline');
+        expect(body).not.toContain('text-primary');
+    });
+
+    it('keeps prefix icon and underline for ordinary text links', () => {
+        const { body } = renderMarkdown('[普通链接](https://example.com)');
+
+        expect(body).toContain('size-3');
+        expect(body).toContain('hover:underline');
+        expect(body).toContain('text-primary');
+    });
 });
