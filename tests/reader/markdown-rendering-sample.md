@@ -112,6 +112,38 @@ E = mc^2
 
 <img src="./imgs/markdown-sample-image.png" alt="本地图片占位" title="图片标题" />
 
+## 已知问题样例（对应 TODO「md渲染优化」）
+
+### 徽标链接
+
+期望：徽标图链不加前缀图标、不加下划线，整体可点击。现状：LinkIcon 与 underline 破坏徽标外观。
+
+[![示例徽标](https://img.shields.io/badge/demo-badge-blue)](https://example.com)
+
+### 内嵌视频
+
+期望：默认不播放，点击后播放。现状：autoplay 生效，打开即播。（imgs/ 下暂无视频文件，需自行放置 sample-video.mp4 后验证）
+
+<video src="./imgs/sample-video.mp4" controls autoplay muted width="320"></video>
+
+### details/summary
+
+期望：折叠交互与排版适配阅读器样式。现状：原样 HTML，无样式适配。
+
+<details>
+<summary>点击展开详情</summary>
+
+折叠内容：一段文本与 `inline code`。
+
+</details>
+
+### 连续 HTML 块（单换行分隔）
+
+期望：两个 div 各自独立渲染。现状：仅单换行分隔时被 marked 合并为一个 html token，整体进同一个代码块容器。
+
+<div style="padding: 4px; border: 1px solid currentColor;">第一个块</div>
+<div style="padding: 4px; border: 1px solid currentColor;">第二个块</div>
+
 ## 换行
 
 第一行后面有两个空格。  
