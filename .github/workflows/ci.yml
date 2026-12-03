@@ -1,0 +1,74 @@
+name: CI
+
+on:
+    push:
+        branches: [master]
+    pull_request:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    web:
+        runs-on: ubuntu-latest
+        steps:
+            # foliate-js 是 submodule（.gitmodules 为 SSH URL）；checkout 会用
+            # GITHUB_TOKEN 将其重写为 https 拉取（已验证该仓库可匿名 https 访问）。
+            - uses: actions/checkout@v4
+              with:
+                  submodules: recursive
+
+            - uses: pnpm/action-setup@v4
+              # 不指定 version：自动读取根 package.json 的 packageManager（pnpm@10.23.0）
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+
+            - run: pnpm install --frozen-lockfile
+
+            # paraglide 编译产物（src/lib/paraglide）被 gitignore，svelte-check 依赖它
+            - name: Compile paraglide messages
+              run: pnpm --filter @cozy-reader/desktop exec paraglide-js compile --project
+                  ./project.inlang --outdir ./src/lib/paraglide
+
+            - run: pnpm test
+
+            - run: pnpm check:desktop
+
+            - run: pnpm check:database
+
+            # 临时状态：仓库存在 94 个既有格式漂移文件（统一格式化是独立待办），
+            # 该步骤预期失败；完成格式化后移除 continue-on-error。
+            - name: Prettier check (known drift, non-blocking)
+              run: pnpm exec prettier --check .
+              continue-on-error: true
+
+    rust:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: dtolnay/rust-toolchain@stable
+
+            - uses: Swatinem/rust-cache@v2
+
+            # tauri v2 在 Linux 的系统依赖（cozy-database 经 tauri-plugin-sql -> tauri
+            # 引入 gtk/webkit2gtk，pkg-config 需要这些 -dev 包）
+            - name: Install Tauri system dependencies
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+                      libayatana-appindicator3-dev librsvg2-dev patchelf
+
+            # cozy-reader-tauri（cargo 包名 cozy-reader）暂不纳入 check：
+            # build.rs 的 tauri_build::build() 与 src/lib.rs 的 generate_context! 要求
+            # tauri.conf.json frontendDist（apps/desktop/build）在磁盘存在，而该目录
+            # 是 gitignore 的前端构建产物；CI 中先跑 pnpm build 成本过高，待前端产物
+            # 缓存方案落地后再补充 `cargo check -p cozy-reader`。
+            - run: cargo check -p cozy-database -p cozy-database-codegen

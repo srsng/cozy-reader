@@ -7,3 +7,16 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Vendor
+packages/foliate-js/
+
+# Generated
+apps/desktop/src/lib/paraglide/
+packages/database/src/core/types/generated/
+packages/database/drizzle/books/migrations/
+
+# Build Output
+.svelte-kit/
+build/
+dist/
