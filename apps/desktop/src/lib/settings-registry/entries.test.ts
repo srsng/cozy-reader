@@ -47,8 +47,8 @@ describe('settings registry schema adapter', () => {
     it('searches setting keys, tags, feature groups, and enum labels', () => {
         const settings = createTestSettings();
 
-        expect(searchEntries('@id:reader.fontSize', settings).get('reader')?.[0]?.key).toBe(
-            'reader.fontSize'
+        expect(searchEntries('@id:theme.data.four_colors.hue', settings).get('theme')?.[0]?.key).toBe(
+            'theme.data.four_colors.hue'
         );
         expect(
             searchEntries('@tag:opacity', settings)
@@ -56,10 +56,10 @@ describe('settings registry schema adapter', () => {
                 ?.map((entry) => entry.key)
         ).toContain('base.uiOpacity');
         expect(
-            searchEntries('@feature:字体', settings)
-                .get('reader')
+            searchEntries('@feature:主题配置', settings)
+                .get('theme')
                 ?.map((entry) => entry.key)
-        ).toContain('reader.fontFamily');
+        ).toContain('theme.data.standard.name');
         expect(
             searchEntries('跟随系统', settings)
                 .get('theme')
@@ -69,25 +69,25 @@ describe('settings registry schema adapter', () => {
 
     it('supports @modified based on schema defaults', () => {
         const settings = createTestSettings();
-        settings.reader.fontSize = 24;
+        settings.base.uiOpacity = 0.5;
 
         const modifiedKeys = searchEntries('@modified', settings)
-            .get('reader')
+            .get('base')
             ?.map((entry) => entry.key);
 
-        expect(modifiedKeys).toContain('reader.fontSize');
+        expect(modifiedKeys).toContain('base.uiOpacity');
     });
 
     it('normalizes number bounds and enum values before committing', () => {
         const settings = createTestSettings();
-        const fontSizeSchema = getEntriesByTab('reader', settings).find(
-            (entry) => entry.key === 'reader.fontSize'
+        const opacitySchema = getEntriesByTab('base', settings).find(
+            (entry) => entry.key === 'base.uiOpacity'
         )?.schema;
         const themeTypeSchema = getEntriesByTab('theme', settings).find(
             (entry) => entry.key === 'theme.type'
         )?.schema;
 
-        expect(fontSizeSchema && normalizeSettingValue(fontSizeSchema, 999)).toBe(48);
+        expect(opacitySchema && normalizeSettingValue(opacitySchema, 999)).toBe(1);
         expect(themeTypeSchema && normalizeSettingValue(themeTypeSchema, 'unknown')).toBe(
             'standard'
         );
