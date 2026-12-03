@@ -1031,7 +1031,9 @@
                 {/if}
 
                 <!-- 内容区域 -->
+                <!-- gridcell id 是 Annotator/FootnotePopup 定位锚框契约（querySelector 命中） -->
                 <div
+                    id="gridcell-{bookKey}"
                     class="foliate-view-container bg-card relative h-full"
                     bind:this={viewContainerRef}
                 >
