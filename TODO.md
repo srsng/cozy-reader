@@ -110,11 +110,11 @@
 - [ ] 升级tauri等rust依赖，并排除可能的错误
 - [x] md支持渲染数学公式
 - [x] 增强md：table等组件（typography/table.svelte + renderers 18 类 + MarkdownContent 递归渲染已实现）
-- [ ] md渲染优化（人工测试发现，基准样例见 tests/reader/markdown-rendering-sample.md）
-    - [ ] 徽标链接渲染优化（badge 图链，如 `[![alt](img)](url)`：link.svelte 的 LinkIcon 前缀图标与 underline 样式不适合徽标场景）
-    - [ ] md内嵌视频默认不播放（html.svelte 直接 `{@html raw}`，`<video autoplay>` 会立即播放；实测 video 不在 marked 块级标签表，被拆为 paragraph 内两个 inline html token，开闭标签各进独立 figure、DOM 断裂，需整块捕获 + 专用 renderer，详见 docs/design-quickwins-md-render.md）
-    - [ ] details/summary支持优化（现走 html.svelte 原样渲染，无样式与交互适配；实测内部含空行时被 marked 拆成 开块/正文段落/闭块 三段，折叠内容漏到 details 元素之外，仅加 CSS 无法修复，需 block 级整块捕获扩展）
-    - [ ] 多个连续html块仅单个换行分隔时，marked 合并成一个 html token/代码块（期望各自独立渲染；需在 tokenizer 或预处理层处理）
+- [ ] md渲染优化（人工测试发现，基准样例见 tests/reader/markdown-rendering-sample.md；实现见 docs/design-quickwins-md-render.md，自动化已全绿，交互部分待人工回归）
+    - [x] 徽标链接渲染优化（badge 图链，如 `[![alt](img)](url)`：link.svelte 以 tokens 判定 image-only，去 LinkIcon 与 underline 样式，保留 tooltip 与点击复制）
+    - [x] md内嵌视频默认不播放（双层修复：html.svelte 经 stripMediaAutoplay 剥离 autoplay 补 preload；media block 扩展整块捕获 + Media renderer 原生 video/audio 点击播放，复杂形态回退 html。实测 video 不在 marked 块级标签表、开闭标签曾拆成 inline token 致 DOM 断裂，已修）
+    - [x] details/summary支持优化（details block 扩展整块捕获，内部空行不再截断；Details renderer 原生折叠交互 + 阅读器样式适配。正文 md 递归渲染留作后续增强，现保守原样渲染）
+    - [x] 多个连续html块仅单个换行分隔时，marked 合并成一个 html token/代码块（实例级包装 html tokenizer 按标签配平拆分，嵌套/pre/script/注释不拆；lexer 单测 + SSR 双 figure 断言已固化）
 - [x] 书籍drag添加到书架
     - [x] 支持批量添加
 - [x] 找出dev时老是莫名无响应 ( 似乎是 最大化就触发)
