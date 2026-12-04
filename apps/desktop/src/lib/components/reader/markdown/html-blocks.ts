@@ -115,31 +115,96 @@ interface TagMatch {
     end: number;
 }
 
-// 逐个扫描标签/注释；引号包裹的属性值整体跳过（值内可含 > 与假标签）
+// 不透明区间：注释（未闭合则吃到结尾）、CDATA、处理指令。
+// 区间内部的假标签不参与配平与切分。
+const OPAQUE_PATTERN = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)/g;
+
+// 开标签扫描：引号值整体消费（值内可含 > 与假标签）；无引号值中的撇号是
+// 字面字符（title=it's），只在 = 之后开启引号。闭标签无属性，直接到 >。
+function scanOpenTag(
+    raw: string,
+    start: number
+): { name: string; end: number; selfClosing: boolean } | undefined {
+    const nameMatch = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(raw.slice(start));
+    if (!nameMatch) return undefined;
+
+    let cursor = start + nameMatch[0].length;
+    let quote: string | undefined;
+    let attrs = '';
+
+    while (cursor < raw.length) {
+        const char = raw[cursor];
+        if (quote) {
+            if (char === quote) quote = undefined;
+        } else if (char === '"' || char === "'") {
+            if (attrs.trimEnd().endsWith('=')) quote = char;
+        } else if (char === '>') {
+            return {
+                name: nameMatch[1].toLowerCase(),
+                end: cursor + 1,
+                selfClosing: /\/\s*$/.test(attrs)
+            };
+        }
+        attrs += char;
+        cursor += 1;
+    }
+
+    return undefined;
+}
+
 function scanTags(raw: string): TagMatch[] {
     const matches: TagMatch[] = [];
-    const pattern = /<!--[\s\S]*?-->|<\/?([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
-    let match: RegExpExecArray | null;
 
-    while ((match = pattern.exec(raw)) !== null) {
-        if (match[0].startsWith('<!--')) {
-            matches.push({ kind: 'comment', name: '', start: match.index, end: pattern.lastIndex });
-            continue;
-        }
-
-        const name = match[1].toLowerCase();
-        const isClose = match[0].startsWith('</');
-        const attrs = match[2] ?? '';
-        const selfClosing = /\/\s*$/.test(attrs) || VOID_TAGS.has(name);
+    // 先收集不透明区间，扫描时整体跳过
+    const opaque: { start: number; end: number }[] = [];
+    OPAQUE_PATTERN.lastIndex = 0;
+    let opaqueMatch: RegExpExecArray | null;
+    while ((opaqueMatch = OPAQUE_PATTERN.exec(raw)) !== null) {
+        opaque.push({ start: opaqueMatch.index, end: OPAQUE_PATTERN.lastIndex });
         matches.push({
-            kind: isClose ? 'close' : selfClosing ? 'selfclose' : 'open',
-            name,
-            start: match.index,
-            end: pattern.lastIndex
+            kind: 'comment',
+            name: '',
+            start: opaqueMatch.index,
+            end: OPAQUE_PATTERN.lastIndex
         });
     }
 
-    return matches;
+    const pattern = /<\/?([a-zA-Z][a-zA-Z0-9-]*)/g;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(raw)) !== null) {
+        const containing = opaque.find(
+            (range) => match!.index >= range.start && match!.index < range.end
+        );
+        if (containing) {
+            pattern.lastIndex = containing.end;
+            continue;
+        }
+
+        if (match[0].startsWith('</')) {
+            const closeEnd = raw.indexOf('>', match.index);
+            if (closeEnd === -1) continue;
+            matches.push({
+                kind: 'close',
+                name: match[1].toLowerCase(),
+                start: match.index,
+                end: closeEnd + 1
+            });
+            pattern.lastIndex = closeEnd + 1;
+            continue;
+        }
+
+        const open = scanOpenTag(raw, match.index);
+        if (!open) continue;
+        matches.push({
+            kind: open.selfClosing || VOID_TAGS.has(open.name) ? 'selfclose' : 'open',
+            name: open.name,
+            start: match.index,
+            end: open.end
+        });
+        pattern.lastIndex = open.end;
+    }
+
+    return matches.sort((a, b) => a.start - b.start);
 }
 
 function lineStartIndex(raw: string, index: number): number {
@@ -193,6 +258,18 @@ export function splitMergedHtmlToken(token: Tokens.HTML): Tokens.HTML[] {
     let depth = 0;
     let pieceStart = 0;
     let rawContentTag: string | undefined;
+    // 多余闭标签（depth 已 0 还来闭标签）说明结构畸形，放弃拆分保持原样，
+    // 避免钳制后把内层标签误当顶层切分
+    let malformed = false;
+
+    const trySplit = (tagEnd: number) => {
+        if (depth !== 0) return;
+        const nextStart = endsLine(raw, tagEnd);
+        if (nextStart !== undefined && nextLineStartsBlockTag(raw, nextStart, tags)) {
+            pieces.push(makePiece(token, raw.slice(pieceStart, nextStart)));
+            pieceStart = nextStart;
+        }
+    };
 
     for (let i = 0; i < tags.length; i += 1) {
         const tag = tags[i];
@@ -200,15 +277,8 @@ export function splitMergedHtmlToken(token: Tokens.HTML): Tokens.HTML[] {
         if (rawContentTag) {
             if (tag.kind === 'close' && tag.name === rawContentTag) {
                 rawContentTag = undefined;
-                const nextStart = endsLine(raw, tag.end);
-                if (
-                    nextStart !== undefined &&
-                    depth === 0 &&
-                    nextLineStartsBlockTag(raw, nextStart, tags)
-                ) {
-                    pieces.push(makePiece(token, raw.slice(pieceStart, nextStart)));
-                    pieceStart = nextStart;
-                }
+                depth = Math.max(0, depth - 1);
+                trySplit(tag.end);
             }
             continue;
         }
@@ -216,34 +286,29 @@ export function splitMergedHtmlToken(token: Tokens.HTML): Tokens.HTML[] {
         if (tag.kind === 'comment' || tag.kind === 'selfclose') {
             // 顶层注释/自闭合标签独立成行时也可作为切分点
             if (depth === 0 && isLineStart(raw, tag.start)) {
-                const nextStart = endsLine(raw, tag.end);
-                if (nextStart !== undefined && nextLineStartsBlockTag(raw, nextStart, tags)) {
-                    pieces.push(makePiece(token, raw.slice(pieceStart, nextStart)));
-                    pieceStart = nextStart;
-                }
+                trySplit(tag.end);
             }
             continue;
         }
 
         if (tag.kind === 'open') {
-            if (RAW_CONTENT_TAGS.has(tag.name) && depth === 0) {
+            // 嵌套的 raw-content 标签同样进入不透明模式
+            if (RAW_CONTENT_TAGS.has(tag.name)) {
                 rawContentTag = tag.name;
             }
             depth += 1;
             continue;
         }
 
-        depth = Math.max(0, depth - 1);
         if (depth === 0) {
-            const nextStart = endsLine(raw, tag.end);
-            if (nextStart !== undefined && nextLineStartsBlockTag(raw, nextStart, tags)) {
-                pieces.push(makePiece(token, raw.slice(pieceStart, nextStart)));
-                pieceStart = nextStart;
-            }
+            malformed = true;
+            break;
         }
+        depth -= 1;
+        trySplit(tag.end);
     }
 
-    if (pieceStart === 0) return [token];
+    if (malformed || pieceStart === 0) return [token];
     if (pieceStart < raw.length) {
         pieces.push(makePiece(token, raw.slice(pieceStart)));
     }
@@ -256,32 +321,88 @@ function makePiece(template: Tokens.HTML, raw: string): Tokens.HTML {
 
 // ---- block 级整块捕获扩展：details 与成对 media 标签 ----
 
+// 复用 scanTags 的引号感知/不透明区间扫描做配对计数：属性值内的假闭标签、
+// 注释/CDATA 内部字面量不计数。fenced code 与行内代码中的 <details> 字面量
+// 也跳过（正文期望以代码呈现，不是真实嵌套）。
 function matchPairedBlock(src: string, tagName: 'details' | 'video' | 'audio'): string | undefined {
-    const openPattern = new RegExp(`^<${tagName}(?=[\\s>])`, 'i');
+    // 容忍 CommonMark 的 0-3 空格缩进（marked 内置 html 规则同语义）
+    const indentMatch = /^ {0,3}/.exec(src);
+    const indent = indentMatch ? indentMatch[0].length : 0;
+    const openPattern = new RegExp(`^ {0,3}<${tagName}(?=[\\s/>])`, 'i');
     if (!openPattern.test(src)) return undefined;
 
-    const tagPattern = new RegExp(
-        `<${tagName}(?=[\\s>])(?:[^>"']|"[^"]*"|'[^']*')*>|</${tagName}\\s*>`,
-        'gi'
-    );
+    const tags = scanTags(src);
+    const codeRanges = findCodeRanges(src);
     let depth = 0;
-    let match: RegExpExecArray | null;
 
-    while ((match = tagPattern.exec(src)) !== null) {
-        if (match[0].startsWith('</')) {
+    for (const tag of tags) {
+        if (tag.name !== tagName) continue;
+        if (tag.start < indent) continue;
+        if (codeRanges.some((range) => tag.start >= range.start && tag.start < range.end)) {
+            continue;
+        }
+
+        if (tag.kind === 'close') {
             depth -= 1;
             if (depth === 0) {
-                const after = match.index + match[0].length;
-                const trailing = src.slice(after).match(/^[ \t]*(?:\n|$)/);
+                const trailing = src.slice(tag.end).match(/^[ \t]*(?:\n|$)/);
                 if (!trailing) return undefined;
-                return src.slice(0, after + trailing[0].length);
+                return src.slice(0, tag.end + trailing[0].length);
             }
-        } else if (!/\/\s*>$/.test(match[0])) {
+        } else if (tag.kind === 'open') {
             depth += 1;
         }
     }
 
     return undefined;
+}
+
+// fenced code（```/~~~ 围栏，闭围栏须同字符且不短于开围栏）与行内代码区间，
+// 供配对计数跳过。逐行状态机扫描，避免惰性正则把开围栏误当闭围栏提前截断。
+function findCodeRanges(src: string): { start: number; end: number }[] {
+    const ranges: { start: number; end: number }[] = [];
+    const lines = src.split('\n');
+    let offset = 0;
+    let fenceMarker: string | undefined;
+    let fenceStart = 0;
+
+    for (const line of lines) {
+        const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+        if (fenceMarker) {
+            if (
+                marker &&
+                marker[0] === fenceMarker[0] &&
+                marker.length >= fenceMarker.length &&
+                /^ {0,3}(`{3,}|~{3,})[ \t]*$/.test(line)
+            ) {
+                ranges.push({ start: fenceStart, end: offset + line.length + 1 });
+                fenceMarker = undefined;
+            }
+        } else if (marker) {
+            fenceMarker = marker;
+            fenceStart = offset;
+        }
+        offset += line.length + 1;
+    }
+    if (fenceMarker) ranges.push({ start: fenceStart, end: src.length });
+
+    const inlinePattern = /(`+)[^`]*\1/g;
+    let match: RegExpExecArray | null;
+    while ((match = inlinePattern.exec(src)) !== null) {
+        const inFence = ranges.some(
+            (range) => match!.index >= range.start && match!.index < range.end
+        );
+        if (!inFence) ranges.push({ start: match.index, end: inlinePattern.lastIndex });
+    }
+
+    return ranges;
+}
+
+// 段落中断候选：文本行后单换行接 <video>/<audio>/<details> 时，
+// 让 Lexer 在该处中断段落并尝试 block 扩展（与内置 html 的 start 语义一致）
+export function startHtmlBlockCandidate(src: string): number | undefined {
+    const match = /^ {0,3}<(?:details|video|audio)(?=[\s/>])/im.exec(src);
+    return match ? match.index : undefined;
 }
 
 export function tokenizeDetailsBlock(src: string): DetailsToken | undefined {

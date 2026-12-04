@@ -71,6 +71,42 @@ describe('splitMergedHtmlToken', () => {
 
         expect(splitMergedHtmlToken(htmlToken(raw))).toHaveLength(1);
     });
+
+    it('splits blocks after a nested raw-content tag closes', () => {
+        const raw = '<div>\n<pre>\n<div>x</div>\n</pre>\n</div>\n<div>after</div>\n';
+        const pieces = splitMergedHtmlToken(htmlToken(raw));
+
+        expect(pieces).toHaveLength(2);
+        expect(pieces[1].raw).toBe('<div>after</div>\n');
+    });
+
+    it('gives up splitting on stray closing tags (malformed structure)', () => {
+        const raw = '<div>a</div>\n</span>\n<div>b</div>\n';
+
+        expect(splitMergedHtmlToken(htmlToken(raw))).toHaveLength(1);
+    });
+
+    it('does not split on block tags inside CDATA sections', () => {
+        const raw = '<div><![CDATA[<div>fake</div>]]></div>\n<div>after</div>\n';
+        const pieces = splitMergedHtmlToken(htmlToken(raw));
+
+        expect(pieces).toHaveLength(2);
+        expect(pieces[0].raw).toContain('<![CDATA[<div>fake</div>]]>');
+    });
+
+    it('does not split on block tags inside unclosed comments', () => {
+        const raw = '<div>a\n<!-- unclosed <div>b</div>\n';
+
+        expect(splitMergedHtmlToken(htmlToken(raw))).toHaveLength(1);
+    });
+
+    it('handles unquoted attribute values containing apostrophes', () => {
+        const raw = "<div title=it's>a</div>\n<div>b</div>\n";
+        const pieces = splitMergedHtmlToken(htmlToken(raw));
+
+        expect(pieces).toHaveLength(2);
+        expect(pieces[0].raw).toBe("<div title=it's>a</div>\n");
+    });
 });
 
 describe('tokenizeDetailsBlock', () => {
@@ -124,6 +160,29 @@ describe('tokenizeMediaBlock', () => {
 
     it('returns undefined for unclosed video', () => {
         expect(tokenizeMediaBlock('<video src="a.mp4">\n')).toBeUndefined();
+    });
+
+    it('tolerates 0-3 space indentation like CommonMark html blocks', () => {
+        const src = '  <video src="a.mp4" controls></video>\n';
+
+        expect((tokenizeMediaBlock(src) as MediaToken).raw).toBe(src);
+    });
+
+    it('ignores fake closing tags inside quoted attribute values', () => {
+        const src =
+            '<details>\n<summary>s</summary>\n<div title="</details>">x</div>\n</details>\n';
+        const token = tokenizeDetailsBlock(src) as DetailsToken;
+
+        expect(token.raw).toBe(src);
+    });
+
+    it('ignores details literals inside fenced code and inline code', () => {
+        const fenced =
+            '<details>\n<summary>s</summary>\n\n```\n<details>fake</details>\n```\n\n</details>\n';
+        const inline = '<details>\n<summary>`<details>`</summary>\n\nx\n\n</details>\n';
+
+        expect((tokenizeDetailsBlock(fenced) as DetailsToken).raw).toBe(fenced);
+        expect((tokenizeDetailsBlock(inline) as DetailsToken).raw).toBe(inline);
     });
 });
 
@@ -190,5 +249,39 @@ describe('lexMarkdown html block integration', () => {
             '<div>b</div>\n',
             '<div>c</div>\n'
         ]);
+    });
+
+    it('captures indented details with blank lines as one token', () => {
+        const tokens = lexMarkdown(
+            '  <details>\n  <summary>s</summary>\n\n  content\n\n  </details>\n'
+        );
+        const details = tokens.filter((token) => token.type === 'details');
+
+        expect(details).toHaveLength(1);
+        expect(details[0].raw).toContain('content');
+        expect(details[0].raw).toContain('</details>');
+    });
+
+    it('breaks paragraph for video after a text line (start function)', () => {
+        const tokens = lexMarkdown('some text\n<video src="a.mp4" controls></video>\n');
+
+        expect(tokens.map((token) => token.type)).toEqual(['paragraph', 'media']);
+    });
+
+    it('splits divs after a top-level pre block', () => {
+        const tokens = lexMarkdown('<pre>\ncode\n</pre>\n<div>a</div>\n<div>b</div>\n');
+        const html = tokens.filter((token) => token.type === 'html');
+
+        expect(html).toHaveLength(3);
+    });
+
+    it('keeps details with fenced code literal inside as one token', () => {
+        const tokens = lexMarkdown(
+            '<details>\n<summary>s</summary>\n\n```\n<details>fake</details>\n```\n\n</details>\n'
+        );
+        const details = tokens.filter((token) => token.type === 'details');
+
+        expect(details).toHaveLength(1);
+        expect(details[0].raw.endsWith('</details>\n')).toBe(true);
     });
 });

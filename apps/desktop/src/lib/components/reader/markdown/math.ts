@@ -8,6 +8,7 @@ import type {
 import { Lexer } from 'marked';
 import {
     splitMergedHtmlToken,
+    startHtmlBlockCandidate,
     tokenizeDetailsBlock,
     tokenizeMediaBlock,
     type HtmlBlockToken
@@ -359,11 +360,13 @@ const htmlBlockExtensions: TokenizerExtension[] = [
     {
         name: 'details-block',
         level: 'block',
+        start: startHtmlBlockCandidate,
         tokenizer: tokenizeDetailsBlock
     },
     {
         name: 'media-block',
         level: 'block',
+        start: startHtmlBlockCandidate,
         tokenizer: tokenizeMediaBlock
     }
 ];
@@ -376,7 +379,9 @@ export const mathLexerExtensions: NonNullable<MarkedOptions['extensions']> = {
         ...blockExtensions.map((extension) => extension.tokenizer)
     ],
     inline: inlineExtensions.map((extension) => extension.tokenizer),
-    startBlock: blockExtensions.flatMap((extension) => (extension.start ? [extension.start] : [])),
+    startBlock: [...htmlBlockExtensions, ...blockExtensions].flatMap((extension) =>
+        extension.start ? [extension.start] : []
+    ),
     startInline: inlineExtensions.flatMap((extension) => (extension.start ? [extension.start] : []))
 };
 
