@@ -1,7 +1,8 @@
 # 设计：快赢批 + md 渲染优化
 
-日期：2026-12-03。状态：待实施（已经用户选定方向：快赢批 + md 渲染主线）。
-来源：next-step-scout 调研（5 agent 只读核实）+ 主会话代码复核。所有 file:line 以当前工作树为准。
+日期：2026-12-03。状态：已实施（2026-12-04 收尾）——批次 A 与 B 全部落地，自动化测试全绿
+（desktop 391 例、database 170 例、svelte-check 0 错、prettier 全仓合规）；人工回归清单见文末，待真机验证。
+来源：next-step-scout 调研（5 agent 只读核实）+ 主会话代码复核 + 对抗性审查修复轮。所有 file:line 以当前工作树为准。
 
 ## 范围
 
@@ -150,14 +151,20 @@ marked.use 合并语义未验证——两条路均不走。
 
 ### B4 连续 html 块拆分（先做，B2b/B3 依赖其标签扫描基建）
 
-- 在 `lexMarkdown`（math.ts:367-372）创建 Lexer 后包装 `lexer.tokenizer.html`：
-  先调原实现得到（可能合并的）token，再对 raw 做**标签配平扫描**：
-  仅当外层块级标签闭合、且下一非空行以新的顶层块级开标签起始时，切分为多个 html token
-  （各 token 保留原 raw 切片，type/pre/raw 字段形状与 marked 一致）。
-- 不拆的情形（必须覆盖测试）：嵌套标签未配平；`<pre>/<script>/<style>/<textarea>` 内容
-  （type-1 规则到闭标签结束）；注释/CDATA 内部出现块级开标签；B3 产出的 details 整块 token。
+- 最终实现（与初版设计的差异已修正）：在 `lexMarkdown` 创建 Lexer 后包装实例的
+  `tokenizer.html`，对原实现产出的合并 token 做**标签配平扫描**；只返回首 piece——
+  Lexer 按首 piece 的 `raw.length` 消费 src 后会重新 lex 剩余部分，尾部 piece 天然
+  独立成 token，无需 continuation 携带（初版的 continuation 机制会产生重复，已弃用）。
+- 扫描器要求（审查修复轮加固）：开标签逐字符消费，引号只在 `=` 之后开启
+  （无引号值中的撇号是字面字符）；注释/CDATA/处理指令为不透明区间，内部假标签不计数；
+  raw-content 标签（pre/script/style/textarea）在任意嵌套深度都进入不透明模式，
+  闭标签回退 depth；多余闭标签视为结构畸形，整体放弃拆分保持原样。
+- 不拆的情形（均有测试覆盖）：嵌套标签未配平；raw-content 内容；注释/CDATA 内部；
+  属性值内假标签；B3 产出的 details 整块 token（type 不同天然豁免）。
 - 与 markdown-copy 的关系：拆分只增加 figure 数量，BLOCK_TAG_NAMES 块级语义不变；
-  跑 markdown-copy.test.ts 全量回归。
+  markdown-copy.test.ts 全量回归通过。
+- 段落中断：`startHtmlBlockCandidate` 注册为 block extension 的 start，文本行后单换行
+  接 `<details>/<video>/<audio>` 时中断段落并走整块扩展。
 
 ### B3 details 整块捕获
 
@@ -195,18 +202,38 @@ marked.use 合并语义未验证——两条路均不走。
 - 全量回归：markdown-copy.test.ts、formula 系列、image-utils.test.ts、link.svelte.test.ts。
 - 每步跑 pnpm check:desktop + pnpm test:desktop；批完成后跑 pnpm test（workspace 入口）。
 
+## 审查修复轮（2026-12-04，对抗性审查后加固）
+
+23 个审查发现经 step-5 分批验证全部成立（部分为同根因重复），已修复：
+
+- html-utils.ts 重写为引号感知属性解析（parseAttributes）：autoplay 只在属性名位置删除，
+  不再腐蚀 src/title 属性值；`preload` 误判、`<video-player>` 前缀碰撞、无引号值含撇号
+  （title=it's）失配均修复。
+- media.svelte 改用 parseAttributes 读取 src/width/height/poster/muted/loop，
+  消除属性值内同名子串误匹配。
+- html-blocks.ts 扫描器加固：注释/CDATA/处理指令为不透明区间；raw-content 标签任意深度
+  进入不透明模式且闭标签回退 depth；多余闭标签整体放弃拆分；开标签引号感知扫描。
+- matchPairedBlock 复用 scanTags + 跳过 fenced/inline code 区间，容忍 0-3 空格缩进；
+  修复属性值内假闭标签、代码内 `<details>` 字面量、缩进 details 三类截断。
+- 段落中断：startHtmlBlockCandidate 注册到 block extension start，文本行后单换行接
+  媒体/details 不再走 inline 断裂路径。
+- Annotator 移入 gridcell relative 容器（absolute 包含块对齐，修复 44px 级定位偏移）；
+  images.svelte 行操作区 pr-28 → pr-36（4 按钮不再遮挡重命名按钮）。
+- 测试加固：details 用完整子树匹配断言（断裂渲染必失败）、media 正向断言渲染非空与
+  src 解析结果、html-blocks 34 例、html-utils 14 例覆盖上述全部边界。
+
 ## 人工回归清单（node 环境无法自动化的部分）
 
 基准样例 tests/reader/markdown-rendering-sample.md（153 行，含 4 个已知问题样例）：
 
-1. 先用 ffmpeg 生成最小 `tests/reader/imgs/sample-video.mp4`（本机有 ffmpeg；
-   测试资产，非代码改动；若用户不希望入库二进制则仅本地放置并更新样例注释）。
+1. ~~ffmpeg 生成 sample-video.mp4~~ 已完成（2 秒测试资产，20.5K，已入库）。
 2. 徽标：无图标无下划线、整体可点击、Ctrl+点击跳转/普通点击复制。
 3. 视频：打开不自动播放、点击播放、本地相对路径经 asset 协议可加载。
 4. details：折叠/展开交互、内容不再漏到元素外、样式与阅读器协调。
 5. 连续 div：两个独立 HTML 容器，各自「查看源码」切换正常。
-6. A2：EPUB 选中文字 → 标注弹窗出现且定位正确，滚动重定位。
-7. A3：背景图列表重选按钮全流程（见 A3 验证）。
+6. A2：EPUB 选中文字 → 标注弹窗出现且定位正确（含 Annotator 移入 gridcell 后的
+   包含块对齐），滚动重定位正常。
+7. A3：背景图列表重选按钮全流程（见 A3 验证）；行操作区 4 按钮不遮挡名称/重命名按钮。
 
 ## 提交划分
 
