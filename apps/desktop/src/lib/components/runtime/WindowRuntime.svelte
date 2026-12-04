@@ -12,11 +12,12 @@
         setAppWindowDevtoolsAvailable,
         setAppWindowFullscreen
     } from '$lib/stores/appState';
-    import { USER_SETTINGS, saveUserSettingsManually } from '$lib/stores/userSettings';
-    import { READER_SETTINGS, saveReaderSettingsManually } from '$lib/reader/stores/readerSettings';
-    import { flushSettingsBeforeClose } from '$lib/utils/persistence';
+    import { USER_SETTINGS } from '$lib/stores/userSettings';
+    import { PENDING_PERSISTENCE_MANAGER } from '$lib/stores/pendingPersistence';
     import { inject } from '$lib/utils/context';
     import { devtoolsAvailable } from '$lib/apis/devtools';
+    import { toast } from 'svelte-sonner';
+    import { runCloseWithPendingFlush } from './windowCloseCoordinator';
 
     async function restoreAppWindowState() {
         return restoreStateCurrent(StateFlags.ALL);
@@ -29,8 +30,8 @@
 
 <script lang="ts">
     const userSettings = inject(USER_SETTINGS);
-    const readerSettings = inject(READER_SETTINGS);
     const appState = inject(APP_STATE);
+    const pendingPersistenceManager = inject(PENDING_PERSISTENCE_MANAGER);
     const appWindow = new Window('main');
 
     function syncFullscreenContext() {
@@ -72,38 +73,40 @@
             if (closing) return;
             closing = true;
             try {
-                // 关窗优先于数据完整性：settings flush 与窗口状态保存并列执行，
-                // 任一失败或超时（默认每个 3s）只记录日志，不阻塞关窗。
-                await flushSettingsBeforeClose([
-                    {
-                        name: 'userSettings',
-                        flush: () => saveUserSettingsManually(userSettings)
+                // 关闭前先统一 flush 所有 pending 保存源；失败时保持窗口打开。
+                await runCloseWithPendingFlush({
+                    pendingManager: pendingPersistenceManager,
+                    saveWindowState: saveAppWindowState,
+                    closeWindow: async () => {
+                        // 先等卸载完成再 close：unlisten 的 IPC 先于 close 的 IPC
+                        // 到达 Rust，处理 close 时已无 JS 监听器，不再 prevent_close，
+                        // 本次 close 直接完成真正关窗，不会递归触发本 handler。
+                        const unlisten = unlistenCloseRequested;
+                        unlistenCloseRequested = undefined;
+                        try {
+                            await unlisten?.();
+                        } catch (error) {
+                            console.error('Failed to unlisten window close listener:', error);
+                        }
+                        try {
+                            await appWindow.close();
+                        } catch (error) {
+                            // close 失败时恢复监听，避免后续关闭请求无人处理；
+                            // 继续抛出，让协调器保持窗口打开并提示用户。
+                            console.error('Failed to close window:', error);
+                            registerCloseListener();
+                            throw error;
+                        }
                     },
-                    {
-                        name: 'readerSettings',
-                        flush: () => saveReaderSettingsManually(readerSettings)
-                    },
-                    { name: 'windowState', flush: () => saveAppWindowState() }
-                ]);
+                    reportError: (error) => {
+                        console.error('Failed to save pending data before close:', error);
+                        toast.error('关闭前保存失败', {
+                            description: '仍有数据未能保存，应用已保持打开。'
+                        });
+                    }
+                });
             } finally {
-                // 先等卸载完成再 close：unlisten 的 IPC 先于 close 的 IPC 到达
-                // Rust，处理 close 时已无 JS 监听器，不再 prevent_close，本次
-                // close 直接完成真正关窗，不会递归触发本 handler。
-                const unlisten = unlistenCloseRequested;
-                unlistenCloseRequested = undefined;
-                try {
-                    await unlisten?.();
-                } catch (error) {
-                    console.error('Failed to unlisten window close listener:', error);
-                }
-                try {
-                    await appWindow.close();
-                } catch (error) {
-                    // close 失败时恢复监听，避免后续关闭请求无人处理。
-                    console.error('Failed to close window:', error);
-                    closing = false;
-                    registerCloseListener();
-                }
+                closing = false;
             }
         }
 

@@ -10,7 +10,8 @@ import {
     createPersistentWritable,
     createLazyStorePersistenceAdapter,
     isPersistentWritable,
-    type PersistenceAdapter
+    type PersistenceAdapter,
+    type PersistentWritable
 } from '$lib/utils/persistence';
 import { InjectionToken } from '$lib/utils/context';
 
@@ -18,7 +19,9 @@ export const USER_SETTINGS_KEY_STR = 'user-settings';
 /** 旧版 reader 设置块的归档键，与 user-settings 同存于 settings.json。 */
 export const LEGACY_READER_ARCHIVE_KEY_STR = 'legacy-reader';
 // user settings context Key
-export const USER_SETTINGS = new InjectionToken<Writable<UserSettings>>(USER_SETTINGS_KEY_STR);
+export const USER_SETTINGS = new InjectionToken<PersistentWritable<UserSettings>>(
+    USER_SETTINGS_KEY_STR
+);
 
 function clean(value: unknown): unknown {
     return JSON.parse(JSON.stringify(value));
@@ -83,7 +86,7 @@ function restoreUserSettings(value: unknown, keepLegacyReader: boolean): UserSet
     return mergeUserSettingsWithDefaults(rest);
 }
 
-export async function loadUserSettings(): Promise<Writable<UserSettings>> {
+export async function loadUserSettings(): Promise<PersistentWritable<UserSettings>> {
     const keepLegacyReader = await archiveLegacyReaderSettings(adapter, legacyReaderArchiveAdapter);
     return createPersistentWritable<UserSettings>({
         adapter,

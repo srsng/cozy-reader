@@ -27,6 +27,7 @@ export async function createPersistentWritable<T>(
     // 保存异步进行时仍可能发生新写入；version 用来识别刚保存的是不是最新快照。
     let version = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let inFlightSave: Promise<void> | undefined;
 
     const store = writable<T>(currentValue);
 
@@ -56,17 +57,38 @@ export async function createPersistentWritable<T>(
     }
 
     async function saveCurrent(saveOptions: { force: boolean }): Promise<void> {
-        if (!saveOptions.force && !dirty) return;
-
         clearPendingSave();
-        const savedVersion = version;
-        await optionsAdapterSave(currentValue);
+        let forceNextSave = saveOptions.force;
 
-        // 保存期间如果没有新写入，dirty 可以清掉；否则继续排队保存最新值。
-        if (savedVersion === version) {
-            dirty = false;
-        } else if (dirty) {
-            scheduleSave();
+        while (true) {
+            if (inFlightSave) {
+                await inFlightSave;
+                continue;
+            }
+
+            if (!forceNextSave && !dirty) return;
+
+            const savedVersion = version;
+            forceNextSave = false;
+            const save = optionsAdapterSave(currentValue);
+            inFlightSave = save;
+
+            try {
+                await save;
+            } catch (error) {
+                dirty = true;
+                throw error;
+            } finally {
+                if (inFlightSave === save) {
+                    inFlightSave = undefined;
+                }
+            }
+
+            // 保存期间如果没有新写入，dirty 可以清掉；否则继续保存最新值。
+            if (savedVersion === version) {
+                dirty = false;
+                return;
+            }
         }
     }
 
@@ -93,7 +115,7 @@ export async function createPersistentWritable<T>(
             await saveCurrent({ force: true });
         },
         isDirty() {
-            return dirty;
+            return dirty || inFlightSave !== undefined;
         }
     };
 }

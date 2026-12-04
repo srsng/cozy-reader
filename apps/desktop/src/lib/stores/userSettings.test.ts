@@ -70,6 +70,17 @@ describe('user settings store', () => {
         expect(storeSave).toHaveBeenCalledOnce();
     });
 
+    it('does not persist restored defaults during initialization', async () => {
+        vi.useFakeTimers();
+        const { loadUserSettings } = userSettingsModule;
+
+        await loadUserSettings();
+        await vi.advanceTimersByTimeAsync(10000);
+
+        expect(storeSet).not.toHaveBeenCalled();
+        expect(storeSave).not.toHaveBeenCalled();
+    });
+
     it('propagates manual save failures', async () => {
         vi.useFakeTimers();
         const { loadUserSettings, saveUserSettingsManually } = userSettingsModule;

@@ -4,7 +4,7 @@
  */
 
 import { writable, type Writable, get } from 'svelte/store';
-import type { Book, ReadingProgress } from '@cozy-reader/database';
+import type { Book, DatabaseResult, ReadingProgress } from '@cozy-reader/database';
 import { BookService } from '@cozy-reader/database';
 import type {
     BookDoc,
@@ -21,6 +21,11 @@ import { bookDataStore } from './bookDataStore';
 import type { ReaderSettings } from '../settings';
 import { READER_SETTINGS } from './readerSettings';
 import { inject } from '$lib/utils/context';
+import {
+    createPendingSaveController,
+    type PendingPersistenceManager,
+    type PendingSaveController
+} from '$lib/utils/persistence';
 
 /**
  * 视图状态接口
@@ -87,19 +92,57 @@ const InitialState: ReaderStoreState = {
     hoveredBookKey: null
 } as const;
 
+type BookConfigSaveSnapshot = {
+    /** 数字 bookId，用于数据库 BookService.update。 */
+    bookId: number;
+    /** 字符串 bookId，用于 bookDataStore 的 key 体系。 */
+    bookIdStr: string;
+    /** 本次需要落盘的完整书籍配置快照。 */
+    config: BookConfig;
+    /** 需要同步到数据库 readerSettings 字段的差异；undefined 表示本次不改该字段。 */
+    readerSettingsPatch?: Partial<ReaderSettings>;
+};
+
+function assertDatabaseSuccess<T>(result: DatabaseResult<T>, action: string): T {
+    if (!result.success) {
+        throw new Error(`${action} failed: ${result.error}`);
+    }
+
+    return result.data;
+}
+
 /**
  * ReaderStore 类
  * 提供状态管理和操作方法
  */
 class ReaderStore {
     private store: Writable<ReaderStoreState>;
-    private progressSaveTimer: ReturnType<typeof setTimeout> | null = null;
-    private settingsSaveTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly DEBOUNCE_DELAY = 10000; // 10秒防抖
+    private readonly progressSaveController: PendingSaveController<number, BookProgress>;
+    private readonly bookConfigSaveController: PendingSaveController<
+        string,
+        BookConfigSaveSnapshot
+    >;
 
     constructor() {
         const initialState = { ...InitialState };
         this.store = writable(initialState);
+        this.progressSaveController = createPendingSaveController<number, BookProgress>({
+            debounceMs: this.DEBOUNCE_DELAY,
+            save: (bookId, progress) => this.persistProgressToDatabase(bookId, progress),
+            onSaveError: (error) => {
+                console.error('Failed to save progress to database:', error);
+            }
+        });
+        this.bookConfigSaveController = createPendingSaveController<string, BookConfigSaveSnapshot>(
+            {
+                debounceMs: this.DEBOUNCE_DELAY,
+                save: (_bookIdStr, snapshot) => this.persistBookConfigSnapshot(snapshot),
+                onSaveError: (error) => {
+                    console.error('Failed to save book config to database:', error);
+                }
+            }
+        );
     }
 
     /**
@@ -124,6 +167,43 @@ class ReaderStore {
      */
     getBookKeys(): string[] {
         return get(this.store).bookKeys;
+    }
+
+    /**
+     * 注册 reader 相关待保存源，由应用装配层在关闭前统一 flush。
+     */
+    registerPendingSources(manager: PendingPersistenceManager): () => void {
+        const unregisters: Array<() => void> = [];
+
+        try {
+            unregisters.push(
+                manager.register({
+                    id: 'reader.progress',
+                    label: '阅读进度',
+                    hasPending: () => this.progressSaveController.hasPending(),
+                    flush: (context) => this.progressSaveController.flush(context)
+                })
+            );
+            unregisters.push(
+                manager.register({
+                    id: 'reader.bookConfig',
+                    label: '书籍阅读配置',
+                    hasPending: () => this.bookConfigSaveController.hasPending(),
+                    flush: (context) => this.bookConfigSaveController.flush(context)
+                })
+            );
+        } catch (error) {
+            for (const unregister of [...unregisters].reverse()) {
+                unregister();
+            }
+            throw error;
+        }
+
+        return () => {
+            for (const unregister of [...unregisters].reverse()) {
+                unregister();
+            }
+        };
     }
 
     /**
@@ -155,37 +235,43 @@ class ReaderStore {
     }
 
     /**
-     * 保存进度到数据库（防抖）
+     * 保存进度到数据库。
      */
-    private async saveProgressToDatabase(bookId: number, progress: BookProgress): Promise<void> {
-        if (this.progressSaveTimer) {
-            clearTimeout(this.progressSaveTimer);
+    private async persistProgressToDatabase(bookId: number, progress: BookProgress): Promise<void> {
+        const readingProgress = this.convertToReadingProgress(progress);
+        const now = Math.floor(Date.now() / 1000); // Unix 时间戳（秒）
+
+        const result = await BookService.update(bookId, {
+            currentProgress: readingProgress,
+            lastReadAt: now
+        });
+        assertDatabaseSuccess(result, 'Save reading progress');
+    }
+
+    /**
+     * 保存书籍配置快照到数据库。
+     *
+     * 阅读进度由 reader.progress source 独占写入，避免 book config source
+     * 用简化 currentProgress 覆盖完整进度。这里仅保存书籍级 readerSettings 差异。
+     */
+    private async persistBookConfigSnapshot(snapshot: BookConfigSaveSnapshot): Promise<void> {
+        if (snapshot.readerSettingsPatch === undefined) return;
+
+        const result = await BookService.update(snapshot.bookId, {
+            readerSettings: snapshot.readerSettingsPatch
+        } as any);
+        assertDatabaseSuccess(result, 'Save book reader settings');
+    }
+
+    /**
+     * 更新本地书籍配置并排队保存最终快照。
+     */
+    private scheduleBookConfigSave(snapshot: BookConfigSaveSnapshot): void {
+        bookDataStore.setBookData(snapshot.bookIdStr, { config: snapshot.config });
+
+        if (snapshot.readerSettingsPatch !== undefined) {
+            this.bookConfigSaveController.schedule(snapshot.bookIdStr, snapshot);
         }
-
-        this.progressSaveTimer = setTimeout(async () => {
-            try {
-                const readingProgress = this.convertToReadingProgress(progress);
-                const now = Math.floor(Date.now() / 1000); // Unix 时间戳（秒）
-
-                console.log('Saving progress to database:', {
-                    bookId,
-                    location: readingProgress.location,
-                    currentPage: readingProgress.currentPage,
-                    totalPages: readingProgress.totalPages
-                });
-
-                await BookService.update(bookId, {
-                    currentProgress: readingProgress,
-                    lastReadAt: now
-                });
-
-                console.log('Progress saved successfully');
-            } catch (error) {
-                console.error('Failed to save progress to database:', error);
-            } finally {
-                this.progressSaveTimer = null;
-            }
-        }, this.DEBOUNCE_DELAY);
     }
 
     /**
@@ -205,53 +291,38 @@ class ReaderStore {
      * 保存设置到数据库（防抖）
      * 只保存与全局设置不同的字段
      */
-    private async saveSettingsToDatabase(
+    private saveSettingsToDatabase(
         bookId: number,
         readerSettings: ReaderSettings,
         bookConfig: BookConfig,
         globalReaderSettings?: ReaderSettings
-    ): Promise<void> {
-        if (this.settingsSaveTimer) {
-            clearTimeout(this.settingsSaveTimer);
+    ): void {
+        // 如果没有提供全局设置，使用默认设置
+        const finalGlobalReaderSettings =
+            globalReaderSettings || getDefaultReaderSettings(false, false);
+        const bookIdStr = String(bookId);
+
+        // 计算差异：只保存与全局设置不同的字段
+        const bookSpecific: Partial<ReaderSettings> = {};
+        for (const key in readerSettings) {
+            if ((readerSettings as any)[key] !== (finalGlobalReaderSettings as any)[key]) {
+                (bookSpecific as any)[key] = (readerSettings as any)[key];
+            }
         }
 
-        this.settingsSaveTimer = setTimeout(async () => {
-            try {
-                // 如果没有提供全局设置，使用默认设置
-                const finalGlobalReaderSettings =
-                    globalReaderSettings || getDefaultReaderSettings(false, false);
-                const bookIdStr = String(bookId);
+        const readerSettingsPatch = Object.keys(bookSpecific).length > 0 ? bookSpecific : undefined;
+        const updatedConfig: BookConfig = {
+            ...bookConfig,
+            readerSettings: readerSettingsPatch,
+            updatedAt: Date.now()
+        };
 
-                // 计算差异：只保存与全局设置不同的字段
-                const bookSpecific: Partial<ReaderSettings> = {};
-                for (const key in readerSettings) {
-                    if ((readerSettings as any)[key] !== (finalGlobalReaderSettings as any)[key]) {
-                        (bookSpecific as any)[key] = (readerSettings as any)[key];
-                    }
-                }
-
-                const updatedConfig: BookConfig = {
-                    ...bookConfig,
-                    readerSettings: Object.keys(bookSpecific).length > 0 ? bookSpecific : undefined,
-                    updatedAt: Date.now()
-                };
-
-                // 更新 BookDataStore
-                bookDataStore.setBookData(bookIdStr, { config: updatedConfig });
-
-                // 保存到数据库
-                await bookDataStore.saveConfig(bookIdStr, updatedConfig);
-
-                // 同时更新数据库中的 readerSettings 字段
-                await BookService.update(bookId, {
-                    readerSettings: Object.keys(bookSpecific).length > 0 ? bookSpecific : {}
-                } as any);
-            } catch (error) {
-                console.error('Failed to save settings to database:', error);
-            } finally {
-                this.settingsSaveTimer = null;
-            }
-        }, this.DEBOUNCE_DELAY);
+        this.scheduleBookConfigSave({
+            bookId,
+            bookIdStr,
+            config: updatedConfig,
+            readerSettingsPatch: readerSettingsPatch ?? {}
+        });
     }
 
     /**
@@ -442,9 +513,7 @@ class ReaderStore {
                             readerSettings,
                             bookConfig,
                             globalReaderSettings
-                        ).catch((error) => {
-                            console.error('Failed to save settings:', error);
-                        });
+                        );
                     }
                 }
             }
@@ -508,26 +577,12 @@ class ReaderStore {
                     updatedAt: Date.now()
                 };
 
-                // 更新 BookDataStore
-                bookDataStore.setBookData(bookIdStr, { config: updatedConfig });
-
-                // 保存到数据库（防抖）
-                if (this.settingsSaveTimer) {
-                    clearTimeout(this.settingsSaveTimer);
-                }
-
-                this.settingsSaveTimer = setTimeout(async () => {
-                    try {
-                        await bookDataStore.saveConfig(bookIdStr, updatedConfig);
-                        await BookService.update(bookId, {
-                            readerSettings: updatedBookSettings || {}
-                        } as any);
-                    } catch (error) {
-                        console.error('Failed to save book setting to database:', error);
-                    } finally {
-                        this.settingsSaveTimer = null;
-                    }
-                }, this.DEBOUNCE_DELAY);
+                this.scheduleBookConfigSave({
+                    bookId,
+                    bookIdStr,
+                    config: updatedConfig,
+                    readerSettingsPatch: updatedBookSettings || {}
+                });
 
                 // 更新运行时状态（使用全局设置）
                 const updatedReaderSettings: ReaderSettings = {
@@ -549,26 +604,12 @@ class ReaderStore {
             updatedAt: Date.now()
         };
 
-        // 更新 BookDataStore
-        bookDataStore.setBookData(bookIdStr, { config: updatedConfig });
-
-        // 保存到数据库（防抖）
-        if (this.settingsSaveTimer) {
-            clearTimeout(this.settingsSaveTimer);
-        }
-
-        this.settingsSaveTimer = setTimeout(async () => {
-            try {
-                await bookDataStore.saveConfig(bookIdStr, updatedConfig);
-                await BookService.update(bookId, {
-                    readerSettings: updatedConfig.readerSettings || {}
-                } as any);
-            } catch (error) {
-                console.error('Failed to save book setting to database:', error);
-            } finally {
-                this.settingsSaveTimer = null;
-            }
-        }, this.DEBOUNCE_DELAY);
+        this.scheduleBookConfigSave({
+            bookId,
+            bookIdStr,
+            config: updatedConfig,
+            readerSettingsPatch: updatedConfig.readerSettings || {}
+        });
 
         // 更新运行时状态
         const currentReaderSettings = viewState.readerSettings;
@@ -618,8 +659,9 @@ class ReaderStore {
 
             // 只在 isPrimary 时更新 bookData.config（参考 readest 架构）
             if (viewState.isPrimary) {
-                const bookIdStr = String(parseInt(key.split('-')[0] || '0', 10));
-                if (bookIdStr && bookIdStr !== '0') {
+                const bookId = parseInt(key.split('-')[0] || '0', 10);
+                const bookIdStr = String(bookId);
+                if (bookId > 0) {
                     const bookData = bookDataStore.getBookData(bookIdStr);
                     if (bookData) {
                         // 检查位置或进度是否真正变化，避免不必要的更新
@@ -645,21 +687,16 @@ class ReaderStore {
                                 progress: newProgress,
                                 updatedAt: Date.now()
                             };
-                            bookDataStore.setBookData(bookIdStr, { config: updatedConfig });
-                            // 异步保存到数据库
-                            bookDataStore.saveConfig(bookIdStr, updatedConfig).catch((error) => {
-                                console.error('Failed to save config:', error);
+                            this.scheduleBookConfigSave({
+                                bookId,
+                                bookIdStr,
+                                config: updatedConfig
                             });
                         }
                     }
-                }
 
-                // 保存进度到数据库
-                const bookId = parseInt(key.split('-')[0] || '0', 10);
-                if (bookId > 0) {
-                    this.saveProgressToDatabase(bookId, progress).catch((error) => {
-                        console.error('Failed to save progress:', error);
-                    });
+                    // 保存完整阅读进度到数据库
+                    this.progressSaveController.schedule(bookId, progress);
                 }
             }
 

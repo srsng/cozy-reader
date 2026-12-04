@@ -7,14 +7,15 @@ import { get, type Writable } from 'svelte/store';
 import {
     createPersistentWritable,
     createLazyStorePersistenceAdapter,
-    isPersistentWritable
+    isPersistentWritable,
+    type PersistentWritable
 } from '$lib/utils/persistence';
 import { DEFAULT_READER_SETTINGS, type ReaderSettings } from '../settings';
 import { InjectionToken } from '$lib/utils/context';
 
 export const READER_SETTINGS_KEY_STR = 'reader-settings';
 // reader settings context Key
-export const READER_SETTINGS = new InjectionToken<Writable<ReaderSettings>>(
+export const READER_SETTINGS = new InjectionToken<PersistentWritable<ReaderSettings>>(
     READER_SETTINGS_KEY_STR
 );
 
@@ -32,7 +33,7 @@ const adapter = createLazyStorePersistenceAdapter<ReaderSettings>({
 /**
  * 加载 Reader 设置：恢复时按默认值浅合并补缺字段，未知键原样保留。
  */
-export async function loadReaderSettings(): Promise<Writable<ReaderSettings>> {
+export async function loadReaderSettings(): Promise<PersistentWritable<ReaderSettings>> {
     return createPersistentWritable<ReaderSettings>({
         adapter,
         defaults: DEFAULT_READER_SETTINGS,

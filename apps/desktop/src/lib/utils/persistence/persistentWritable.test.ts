@@ -81,6 +81,46 @@ describe('createPersistentWritable', () => {
         expect(store.isDirty()).toBe(false);
     });
 
+    it('waits for an in-flight save before flushing the latest value', async () => {
+        vi.useFakeTimers();
+        let resolveFirstSave: (() => void) | undefined;
+        const adapter = {
+            load: vi.fn<() => Promise<unknown | undefined>>().mockResolvedValue({ zoom: 1 }),
+            save: vi.fn((value: { zoom: number }) => {
+                if (value.zoom === 1.25) {
+                    return new Promise<void>((resolve) => {
+                        resolveFirstSave = resolve;
+                    });
+                }
+
+                return Promise.resolve();
+            })
+        };
+
+        const store = await createPersistentWritable({
+            adapter,
+            defaults: { zoom: 1 },
+            debounceMs: 100
+        });
+
+        store.set({ zoom: 1.25 });
+        await vi.advanceTimersByTimeAsync(100);
+
+        store.set({ zoom: 2 });
+        const flush = store.flush();
+        await Promise.resolve();
+
+        expect(adapter.save).toHaveBeenCalledOnce();
+        expect(adapter.save).toHaveBeenCalledWith({ zoom: 1.25 });
+
+        resolveFirstSave?.();
+        await flush;
+
+        expect(adapter.save).toHaveBeenCalledTimes(2);
+        expect(adapter.save).toHaveBeenLastCalledWith({ zoom: 2 });
+        expect(store.isDirty()).toBe(false);
+    });
+
     it('reports debounced persistence failures and keeps dirty state', async () => {
         vi.useFakeTimers();
         const error = new Error('save failed');
@@ -123,44 +163,6 @@ describe('createPersistentWritable', () => {
 
         expect(adapter.save).toHaveBeenCalledOnce();
         expect(adapter.save).toHaveBeenCalledWith({ zoom: 1.25 });
-        expect(store.isDirty()).toBe(false);
-    });
-
-    it('keeps newer writes dirty and re-saves them when a save is in flight', async () => {
-        vi.useFakeTimers();
-        let resolveSave: (() => void) | undefined;
-        const adapter = {
-            load: vi.fn<() => Promise<unknown | undefined>>().mockResolvedValue(undefined),
-            save: vi
-                .fn<(_value: { zoom: number }) => Promise<void>>()
-                .mockImplementationOnce(
-                    () =>
-                        new Promise<void>((resolve) => {
-                            resolveSave = resolve;
-                        })
-                )
-                .mockResolvedValue(undefined)
-        };
-
-        const store = await createPersistentWritable({
-            adapter,
-            defaults: { zoom: 1 },
-            debounceMs: 100
-        });
-
-        store.set({ zoom: 1.5 });
-        const inflight = store.flush();
-        store.set({ zoom: 2 });
-        resolveSave?.();
-        await inflight;
-
-        expect(store.isDirty()).toBe(true);
-        expect(adapter.save).toHaveBeenCalledOnce();
-        expect(adapter.save).toHaveBeenLastCalledWith({ zoom: 1.5 });
-
-        await vi.advanceTimersByTimeAsync(100);
-        expect(adapter.save).toHaveBeenCalledTimes(2);
-        expect(adapter.save).toHaveBeenLastCalledWith({ zoom: 2 });
         expect(store.isDirty()).toBe(false);
     });
 

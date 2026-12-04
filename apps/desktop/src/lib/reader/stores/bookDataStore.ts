@@ -4,9 +4,17 @@
  */
 
 import { writable, type Writable, get } from 'svelte/store';
-import type { Book } from '@cozy-reader/database';
+import type { Book, DatabaseResult } from '@cozy-reader/database';
 import { BookService } from '@cozy-reader/database';
 import type { BookDoc, BookConfig, BookNote, BookSearchConfig } from '../types';
+
+function assertDatabaseSuccess<T>(result: DatabaseResult<T>, action: string): T {
+    if (!result.success) {
+        throw new Error(`${action} failed: ${result.error}`);
+    }
+
+    return result.data;
+}
 
 /**
  * 书籍数据接口
@@ -175,9 +183,10 @@ class BookDataStore {
                 totalPages: updatedConfig.progress?.[1]
             };
 
-            await BookService.update(bookId, {
+            const result = await BookService.update(bookId, {
                 currentProgress: readingProgress
             });
+            assertDatabaseSuccess(result, 'Save book config');
 
             // 更新本地状态
             this.setConfig(key, updatedConfig);

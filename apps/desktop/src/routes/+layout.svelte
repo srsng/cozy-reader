@@ -13,7 +13,13 @@
     import { USER_SETTINGS } from '$lib/stores/userSettings';
     import { APP_STATE } from '$lib/stores/appState';
     import { READER_SETTINGS } from '$lib/reader/stores/readerSettings';
+    import { readerStore } from '$lib/reader/stores/readerStore';
+    import { PENDING_PERSISTENCE_MANAGER } from '$lib/stores/pendingPersistence';
     import { page } from '$app/state';
+    import {
+        createPendingPersistenceManager,
+        registerPersistentWritable
+    } from '$lib/utils/persistence';
 
     // background functions
     import BackgroundRuntime from '$lib/components/runtime/BackgroundRuntime.svelte';
@@ -43,15 +49,31 @@
 
     const { appState, userSettings, readerSettings } = data;
     const appServices = createAppServices({ appState, userSettings });
+    const pendingPersistenceManager = createPendingPersistenceManager();
+    const unregisterUserSettingsPending = registerPersistentWritable(pendingPersistenceManager, {
+        id: 'settings.user',
+        label: '用户设置',
+        store: userSettings
+    });
+    const unregisterReaderSettingsPending = registerPersistentWritable(pendingPersistenceManager, {
+        id: 'reader.settings',
+        label: '阅读器设置',
+        store: readerSettings
+    });
+    const unregisterReaderPending = readerStore.registerPendingSources(pendingPersistenceManager);
 
     provide(APP_STATE, appState);
     provide(USER_SETTINGS, userSettings);
     provide(READER_SETTINGS, readerSettings);
+    provide(PENDING_PERSISTENCE_MANAGER, pendingPersistenceManager);
 
     provide(WORKBENCH, appServices.facade);
     provide(WORKBENCH_RUNTIME, appServices.runtime);
 
     onDestroy(() => {
+        unregisterUserSettingsPending();
+        unregisterReaderSettingsPending();
+        unregisterReaderPending();
         appServices.dispose();
     });
 </script>
