@@ -1,7 +1,7 @@
 <script lang="ts">
     import { convertFileSrc } from '@tauri-apps/api/core';
     import { resolveMarkdownImageSource, shouldUseTauriAssetProtocol } from './image-utils';
-    import { stripMediaAutoplay } from './html-utils';
+    import { parseAttributes, stripMediaAutoplay } from './html-utils';
 
     interface Props {
         raw: string;
@@ -15,21 +15,18 @@
     // 复用 image-utils 解析 + asset 协议（与 image.svelte 同范式）。
     // 复杂形态（多 source 子标签、track 等）回退整块 html（经 autoplay 止血）。
     const parsed = $derived.by(() => {
-        const openTag = raw.match(/^<(video|audio)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/i);
+        const openTag = raw.match(/^<(video|audio)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/i);
         if (!openTag) return null;
 
         const tagName = openTag[1].toLowerCase() as 'video' | 'audio';
-        const attrs = openTag[2] ?? '';
         const inner = raw.slice(openTag[0].length, raw.lastIndexOf('</'));
         if (inner.trim()) return null;
 
-        const srcMatch = attrs.match(/\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i);
-        if (!srcMatch) return null;
-
-        const src = srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? '';
-        const widthMatch = attrs.match(/\swidth\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i);
-        const heightMatch = attrs.match(/\sheight\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i);
-        const posterMatch = attrs.match(/\sposter\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i);
+        // 引号感知解析属性名/值，避免子串匹配命中其他属性值内的同名字样
+        const attributes = parseAttributes(openTag[2] ?? '');
+        const get = (name: string) => attributes.find((attribute) => attribute.name === name);
+        const srcAttribute = get('src');
+        if (!srcAttribute?.value) return null;
 
         const resolve = (href: string) => {
             const resolved = resolveMarkdownImageSource(href, mdSrcPath);
@@ -40,16 +37,15 @@
                 : resolved;
         };
 
+        const posterAttribute = get('poster');
         return {
             tagName,
-            src: resolve(src),
-            width: widthMatch ? (widthMatch[1] ?? widthMatch[2] ?? widthMatch[3]) : undefined,
-            height: heightMatch ? (heightMatch[1] ?? heightMatch[2] ?? heightMatch[3]) : undefined,
-            poster: posterMatch
-                ? resolve(posterMatch[1] ?? posterMatch[2] ?? posterMatch[3] ?? '')
-                : undefined,
-            muted: /\smuted(?:[\s=]|$)/i.test(attrs),
-            loop: /\sloop(?:[\s=]|$)/i.test(attrs)
+            src: resolve(srcAttribute.value),
+            width: get('width')?.value || undefined,
+            height: get('height')?.value || undefined,
+            poster: posterAttribute?.value ? resolve(posterAttribute.value) : undefined,
+            muted: get('muted') !== undefined,
+            loop: get('loop') !== undefined
         };
     });
 

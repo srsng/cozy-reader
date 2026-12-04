@@ -72,4 +72,35 @@ describe('stripMediaAutoplay', () => {
 
         expect(stripMediaAutoplay(raw)).toBe(raw);
     });
+
+    it('does not corrupt src or title values containing the word autoplay', () => {
+        const raw = '<video src="my autoplay clip.mp4" title="autoplay demo" autoplay></video>';
+
+        expect(stripMediaAutoplay(raw)).toBe(
+            '<video src="my autoplay clip.mp4" title="autoplay demo" preload="metadata"></video>'
+        );
+    });
+
+    it('does not touch hyphenated custom elements like video-player', () => {
+        const raw = '<video-player autoplay src="x"></video-player>';
+
+        expect(stripMediaAutoplay(raw)).toBe(raw);
+    });
+
+    it('handles unquoted attribute values containing apostrophes', () => {
+        const raw = "<video title=it's src=a.mp4 autoplay></video>";
+        const result = stripMediaAutoplay(raw);
+
+        expect(result).toContain("title=it's");
+        expect(result).not.toMatch(/\sautoplay[\s>]/i);
+        expect(result).toContain('preload="metadata"');
+    });
+
+    it('does not mistake preload inside another attribute value for a real preload attr', () => {
+        const raw = '<video title="preload=auto" src="a.mp4"></video>';
+        const result = stripMediaAutoplay(raw);
+
+        expect(result).toContain('title="preload=auto"');
+        expect(result).toContain('preload="metadata"');
+    });
 });
