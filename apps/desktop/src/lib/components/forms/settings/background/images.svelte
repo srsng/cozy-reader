@@ -293,7 +293,7 @@
                         <div
                             class={editingImageId === image.id
                                 ? 'min-w-0 flex-1'
-                                : 'min-w-0 flex-1 pr-28'}
+                                : 'min-w-0 flex-1 pr-36'}
                         >
                             {#if editingImageId === image.id}
                                 <div

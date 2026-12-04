@@ -1031,13 +1031,18 @@
                 {/if}
 
                 <!-- 内容区域 -->
-                <!-- gridcell id 是 Annotator/FootnotePopup 定位锚框契约（querySelector 命中） -->
+                <!-- gridcell id 是 Annotator/FootnotePopup 定位锚框契约（querySelector 命中）；
+                     Annotator 弹窗 absolute 坐标相对 gridcell，必须渲染在该 relative 容器内
+                     （包含块对齐），否则定位偏移到外层 ScrollArea -->
                 <div
                     id="gridcell-{bookKey}"
                     class="foliate-view-container bg-card relative h-full"
                     bind:this={viewContainerRef}
                 >
                     <!-- foliate-view 将通过 JavaScript 动态添加到这里 -->
+                    {#if viewState.inited}
+                        <Annotator {bookKey} />
+                    {/if}
                 </div>
                 <!-- FooterBar -->
                 {#if footerVisible && viewState.progress}
@@ -1057,11 +1062,6 @@
     <!-- Sidebar (未 pinned 时，noPortal={false}，使用 Portal 渲染到 body) -->
     {#if viewState && !error && !loading && !(sidebarPinned && sidebarVisible)}
         <Sidebar {bookKey} {book} />
-    {/if}
-
-    <!-- Annotator (文本选择和标注) -->
-    {#if viewState && !error && !loading && viewState.inited}
-        <Annotator {bookKey} />
     {/if}
 
     <!-- SettingsDialog (设置对话框) -->
