@@ -3,7 +3,8 @@ import type { MarkdownToken } from './math';
 
 // marked 块级 html 规则（CommonMark type-6）到空行才结束，会把单换行分隔的
 // 多个顶层 html 块合并为一个 token。这里对合并 token 做标签配平扫描，仅在
-// 「顶层块级标签闭合 + 换行 + 下一行以新的顶层块级开标签起始」处切分。
+// 「顶层标签闭合 + 换行 + 下一行以新的 html 块起始」处切分：块级标签（type-6），
+// 或任意完整标签独占一行（type-7，含 <hr>/<img ...> 等自闭合标签）。
 // 嵌套标签、pre/script/style/textarea 内容、注释内部一律不拆。
 
 export interface DetailsToken extends Tokens.Generic {
@@ -212,8 +213,11 @@ function lineStartIndex(raw: string, index: number): number {
     return previousNewline + 1;
 }
 
-function isLineStart(raw: string, index: number): boolean {
-    return lineStartIndex(raw, index) === index;
+// 行首缩进：CommonMark html 块允许 0-3 个空格。返回缩进长度（0-3），
+// 行首存在非空格字符（含 tab）时返回 -1。
+function blockIndent(raw: string, index: number): number {
+    const prefix = raw.slice(lineStartIndex(raw, index), index);
+    return prefix.length <= 3 && /^ *$/.test(prefix) ? prefix.length : -1;
 }
 
 // 标签之后到行尾只有空白（允许行尾注释），且后续存在换行
@@ -227,21 +231,32 @@ function endsLine(raw: string, tagEnd: number): number | undefined {
 }
 
 function nextLineStartsBlockTag(raw: string, from: number, tags: TagMatch[]): boolean {
-    // 跳过空行后，下一非空行须以顶层块级开标签起始（行首无缩进内容）
+    // 跳过空行后，下一非空行（允许 0-3 空格缩进）须以新的 html 块起始：
+    // 块级标签（type-6）行首即开新块，标签后可跟任意内容；注释（type-2）、
+    // 其余完整标签独占一行（type-7）同样开新块——覆盖 <hr>/<img ...> 等
+    // 自闭合标签与自定义元素，避免它们被并进前一个 html 块。
     let cursor = from;
     while (cursor < raw.length) {
         const lineEnd = raw.indexOf('\n', cursor);
         const line = raw.slice(cursor, lineEnd === -1 ? raw.length : lineEnd);
         if (line.trim()) {
-            const firstTag = tags.find(
-                (tag) => tag.start >= cursor && tag.start < cursor + line.length
-            );
-            return (
-                firstTag !== undefined &&
-                firstTag.start === cursor &&
-                firstTag.kind === 'open' &&
-                BLOCK_LEVEL_TAGS.has(firstTag.name)
-            );
+            const indent = /^ */.exec(line)?.[0].length ?? 0;
+            if (indent > 3) return false;
+            const firstTag = tags.find((tag) => tag.start === cursor + indent);
+            if (!firstTag) return false;
+
+            if (firstTag.kind === 'open' && BLOCK_LEVEL_TAGS.has(firstTag.name)) return true;
+
+            if (
+                firstTag.kind === 'comment' ||
+                firstTag.kind === 'open' ||
+                firstTag.kind === 'selfclose'
+            ) {
+                const restOfLine = raw.slice(firstTag.end, lineEnd === -1 ? raw.length : lineEnd);
+                if (!restOfLine.trim()) return true;
+            }
+
+            return false;
         }
         if (lineEnd === -1) return false;
         cursor = lineEnd + 1;
@@ -284,8 +299,8 @@ export function splitMergedHtmlToken(token: Tokens.HTML): Tokens.HTML[] {
         }
 
         if (tag.kind === 'comment' || tag.kind === 'selfclose') {
-            // 顶层注释/自闭合标签独立成行时也可作为切分点
-            if (depth === 0 && isLineStart(raw, tag.start)) {
+            // 顶层注释/自闭合标签独立成行（含 0-3 空格缩进）时也可作为切分点
+            if (depth === 0 && blockIndent(raw, tag.start) >= 0) {
                 trySplit(tag.end);
             }
             continue;

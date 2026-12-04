@@ -404,6 +404,32 @@ interface LexerWithTokenizer {
     };
 }
 
+// 独立的 <hr> html 块（整块只有一个 hr 标签）映射为 hr token，走与 --- 相同的
+// 分隔线渲染，不再套 HTML 块容器的源码视图。带其它内容或位于嵌套结构中的保持原样。
+const STANDALONE_HR_PATTERN = /^[ \t]*<hr(?=[\s/>])[^>]*>[ \t\n]*$/i;
+
+function convertStandaloneHrTokens(tokens: Token[]): MarkdownToken[] {
+    return tokens.map((token) => {
+        if (
+            token.type === 'html' &&
+            (token as Tokens.HTML).block &&
+            STANDALONE_HR_PATTERN.test(token.raw)
+        ) {
+            return { type: 'hr', raw: token.raw };
+        }
+
+        const generic = token as Tokens.Generic;
+        if (Array.isArray(generic.tokens)) {
+            generic.tokens = convertStandaloneHrTokens(generic.tokens);
+        }
+        if (Array.isArray(generic.items)) {
+            generic.items = convertStandaloneHrTokens(generic.items);
+        }
+
+        return token;
+    });
+}
+
 export function lexMarkdown(content: string): MarkdownToken[] {
     const lexer = new Lexer(markdownLexerOptions);
 
@@ -420,7 +446,9 @@ export function lexMarkdown(content: string): MarkdownToken[] {
         return pieces.length > 1 ? pieces[0] : token;
     };
 
-    return lexer.lex(
-        normalizeStandaloneDollarBlockSpacing(normalizeMarkdownLineEndings(content))
-    ) as MarkdownToken[];
+    return convertStandaloneHrTokens(
+        lexer.lex(
+            normalizeStandaloneDollarBlockSpacing(normalizeMarkdownLineEndings(content))
+        ) as MarkdownToken[]
+    );
 }

@@ -72,6 +72,41 @@ describe('Typography link', () => {
         expect(body).toContain('hover:underline');
     });
 
+    it('detects inline html image tokens as badges', () => {
+        const { body } = render(Link, {
+            props: {
+                href: 'https://example.com',
+                tokens: [
+                    {
+                        type: 'html',
+                        raw: '<img src="https://img.shields.io/badge/demo" alt="badge">'
+                    }
+                ],
+                children: createRawSnippet(() => ({
+                    render: () => '<img src="https://img.shields.io/badge/demo" alt="badge">'
+                }))
+            }
+        });
+
+        expect(body).not.toContain('size-3');
+        expect(body).not.toContain('hover:underline');
+    });
+
+    it('keeps default link styles for non-image html children', () => {
+        const { body } = render(Link, {
+            props: {
+                href: 'https://example.com',
+                tokens: [{ type: 'html', raw: '<span>图标</span>' }],
+                children: createRawSnippet(() => ({
+                    render: () => '<span>图标</span>'
+                }))
+            }
+        });
+
+        expect(body).toContain('size-3');
+        expect(body).toContain('hover:underline');
+    });
+
     it('ignores whitespace-only text tokens when detecting badge links', () => {
         const { body } = render(Link, {
             props: {

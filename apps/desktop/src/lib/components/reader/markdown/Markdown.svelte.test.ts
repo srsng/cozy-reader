@@ -195,6 +195,45 @@ describe('Markdown rendering', () => {
         expect(body).toContain('第二个块');
     });
 
+    it('renders a standalone hr html block as a separator instead of an html container', () => {
+        const { body } = renderMarkdown('<hr>');
+
+        expect(body).toContain('data-slot="separator"');
+        expect(body).toContain('data-orientation="horizontal"');
+        expect(body).not.toContain('data-html-block');
+    });
+
+    it('splits void tags between blocks into separate rendered blocks', () => {
+        const { body } = renderMarkdown('<div>第一个块</div>\n<hr>\n<div>第二个块</div>');
+        const containers = body.match(/data-html-block="true"/g) ?? [];
+
+        expect(containers).toHaveLength(2);
+        expect(body).toContain('data-slot="separator"');
+        expect(body).toContain('第一个块');
+        expect(body).toContain('第二个块');
+    });
+
+    it('renders markdown images inline so same-line badges stay on one line', () => {
+        const { body } = renderMarkdown(
+            '[![a](https://img.shields.io/badge/a-blue)](https://example.com/a) [![b](https://img.shields.io/badge/b-green)](https://example.com/b)'
+        );
+        const images = body.match(/<img[^>]*class="inline-block"/g) ?? [];
+
+        expect(images).toHaveLength(2);
+        expect(body).not.toContain('<br');
+    });
+
+    it('renders inline html image links without prefix icon or html container', () => {
+        const { body } = renderMarkdown(
+            '[<img src="https://img.shields.io/badge/demo-blue" alt="demo">](https://example.com)'
+        );
+
+        expect(body).toContain('<img');
+        expect(body).not.toContain('size-3');
+        expect(body).not.toContain('hover:underline');
+        expect(body).not.toContain('data-html-block');
+    });
+
     it('keeps details content inside the details element despite blank lines', () => {
         const { body } = renderMarkdown(
             '<details>\n<summary>点击展开详情</summary>\n\n折叠内容：一段文本。\n\n</details>'

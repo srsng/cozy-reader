@@ -20,7 +20,7 @@
         }
     }
 
-    type LinkChildToken = { type: string; text?: string };
+    type LinkChildToken = { type: string; text?: string; raw?: string };
 
     type Props = {
         href: string;
@@ -31,14 +31,22 @@
         mdSrcPath?: string;
     } & HTMLAnchorAttributes;
 
-    // 徽标图链 [![alt](img)](url)：子 token 仅一个 image（忽略空白 text）时
-    // 不加前缀图标与下划线样式，避免破坏徽标外观
+    // 徽标图链 [![alt](img)](url) 或行内 HTML 形式 [<img ...>](url)：
+    // 子 token 仅一个图片（忽略空白 text）时不加前缀图标与下划线，避免破坏徽标外观
     function isBadgeLink(tokens: LinkChildToken[] | undefined): boolean {
         if (!tokens) return false;
         const meaningful = tokens.filter(
             (token) => !(token.type === 'text' && !token.text?.trim())
         );
-        return meaningful.length === 1 && meaningful[0].type === 'image';
+        if (meaningful.length !== 1) return false;
+
+        const only = meaningful[0];
+        if (only.type === 'image') return true;
+
+        // 行内 HTML 形式 [<img ...>](url)
+        const raw = only.raw?.trim() ?? '';
+
+        return only.type === 'html' && /^<img(?=[\s/>])[^>]*>$/i.test(raw);
     }
 </script>
 

@@ -1,7 +1,7 @@
 # 设计：快赢批 + md 渲染优化
 
 日期：2026-12-03。状态：已实施（2026-12-04 收尾）——批次 A 与 B 全部落地，自动化测试全绿
-（desktop 391 例、database 170 例、svelte-check 0 错、prettier 全仓合规）；人工回归清单见文末，待真机验证。
+（desktop 405 例、database 170 例、svelte-check 0 错、prettier 全仓合规）；人工回归清单见文末，待真机验证。
 来源：next-step-scout 调研（5 agent 只读核实）+ 主会话代码复核 + 对抗性审查修复轮。所有 file:line 以当前工作树为准。
 
 ## 范围
@@ -222,15 +222,41 @@ marked.use 合并语义未验证——两条路均不走。
 - 测试加固：details 用完整子树匹配断言（断裂渲染必失败）、media 正向断言渲染非空与
   src 解析结果、html-blocks 34 例、html-utils 14 例覆盖上述全部边界。
 
+## 人工验证反馈修复轮（2026-12-04，用户实测四项）
+
+用户实测反馈四项，根因与修复：
+
+1. `<hr>` 渲染为 HTML 容器（带「查看源码」外壳）。根因：marked 把 `<hr>` 归入块级 html
+   token（type-6），走 Html renderer。修复：`lexMarkdown` 后处理 `convertStandaloneHrTokens`，
+   整块仅一个 `<hr>` 的 html token 映射为 `hr` token，走与 `---` 相同的 Separator 渲染；
+   嵌套在其它块内的保持原样。递归处理 tokens/items 以覆盖列表与引用内情形。
+2. 单换行分隔的多个 html 块仍合并（`<div>a</div>\n<hr>\n<div>b</div>`）。根因：
+   `nextLineStartsBlockTag` 只接受 `kind === 'open'` 且属块级标签表的标签，自闭合/void
+   （`<hr>`、`<img>`）与 type-7 自定义元素被拒。修复：按 CommonMark 语义放宽——块级标签
+   行首即开新块；注释（type-2）与其余完整标签独占一行（type-7）同样开新块；行首允许
+   0-3 空格缩进（4 空格不算，避免误拆缩进代码）；标签后同一行还有内容时不算。
+3. 徽标链接仍显示链接图标。行内 markdown 图链 `[![alt](img)](url)` 探针未复现；
+   找到真实复现：行内 HTML 形式 `[<img ...>](url)` 的子 token 是 `html` 而非 `image`，
+   `isBadgeLink` 只认 `image`。修复：同时识别「单个 `<img ...>` 行内 html token」。
+4. 多个徽标之间多出换行。根因两层：Tailwind preflight 令 `img` 为 `display: block`
+   （img.svelte 原有 `items-center justify-between` 也不解决块级），相邻徽标因此上下堆叠；
+   修复 `image.svelte` 改为 `inline-block`。另外 inline html token 此前一律套 HTML figure
+   容器（块级），修复为 `html.svelte` 接受 `block` 属性，`block === false` 时直接
+   `{@html}` 行内渲染；`MarkdownContent` 已透传 token 的 `block` 字段，无需额外改动。
+   段落内相邻 token 间的纯空白由 `text.svelte` 的 span 承载，其 `mt-6` 只对块级兄弟生效，
+   inline 场景下不产生视觉换行，本次未改动。
+
 ## 人工回归清单（node 环境无法自动化的部分）
 
 基准样例 tests/reader/markdown-rendering-sample.md（153 行，含 4 个已知问题样例）：
 
 1. ~~ffmpeg 生成 sample-video.mp4~~ 已完成（2 秒测试资产，20.5K，已入库）。
-2. 徽标：无图标无下划线、整体可点击、Ctrl+点击跳转/普通点击复制。
+2. 徽标：无图标无下划线、整体可点击、Ctrl+点击跳转/普通点击复制；
+   同一行多个徽标水平排列不换行；行内 HTML 形式 `[<img ...>](url)` 同样无图标。
 3. 视频：打开不自动播放、点击播放、本地相对路径经 asset 协议可加载。
 4. details：折叠/展开交互、内容不再漏到元素外、样式与阅读器协调。
-5. 连续 div：两个独立 HTML 容器，各自「查看源码」切换正常。
+5. 连续 div：两个独立 HTML 容器，各自「查看源码」切换正常；`<hr>` 与 `---` 外观一致，
+   独立 `<hr>` 不再出现 HTML 外壳。
 6. A2：EPUB 选中文字 → 标注弹窗出现且定位正确（含 Annotator 移入 gridcell 后的
    包含块对齐），滚动重定位正常。
 7. A3：背景图列表重选按钮全流程（见 A3 验证）；行操作区 4 按钮不遮挡名称/重命名按钮。

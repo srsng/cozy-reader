@@ -18,4 +18,4 @@
     });
 </script>
 
-<img src={imgSrc} {title} alt={text} class="items-center justify-between" loading="lazy" />
+<img src={imgSrc} {title} alt={text} class="inline-block" loading="lazy" />

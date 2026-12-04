@@ -66,6 +66,47 @@ describe('splitMergedHtmlToken', () => {
         ]);
     });
 
+    it('splits void tags starting their own line', () => {
+        const raw = '<div>a</div>\n<hr>\n<img src="x.png">\n<div>b</div>\n';
+        const pieces = splitMergedHtmlToken(htmlToken(raw));
+
+        expect(pieces.map((piece) => piece.raw)).toEqual([
+            '<div>a</div>\n',
+            '<hr>\n',
+            '<img src="x.png">\n',
+            '<div>b</div>\n'
+        ]);
+    });
+
+    it('splits a type-7 custom element alone on its line', () => {
+        const raw = '<div>a</div>\n<my-widget data-x="1">\n</my-widget>\n<div>b</div>\n';
+        const pieces = splitMergedHtmlToken(htmlToken(raw));
+
+        expect(pieces.map((piece) => piece.raw)).toEqual([
+            '<div>a</div>\n',
+            '<my-widget data-x="1">\n</my-widget>\n',
+            '<div>b</div>\n'
+        ]);
+    });
+
+    it('does not split a non-block tag line that carries content', () => {
+        const pieces = splitMergedHtmlToken(htmlToken('<div>a</div>\n<my-widget>x</my-widget>\n'));
+
+        expect(pieces).toHaveLength(1);
+    });
+
+    it('allows 0-3 spaces indentation for the next block start', () => {
+        const pieces = splitMergedHtmlToken(htmlToken('<div>a</div>\n   <hr>\n'));
+
+        expect(pieces.map((piece) => piece.raw)).toEqual(['<div>a</div>\n', '   <hr>\n']);
+    });
+
+    it('does not split a 4-space indented tag line', () => {
+        const pieces = splitMergedHtmlToken(htmlToken('<div>a</div>\n    <hr>\n'));
+
+        expect(pieces).toHaveLength(1);
+    });
+
     it('does not split when attribute values contain fake tags', () => {
         const raw = '<div title="</div><div>">a</div>\n';
 
@@ -230,6 +271,19 @@ describe('lexMarkdown html block integration', () => {
 
         expect(tokens).toHaveLength(1);
         expect(tokens[0].type).toBe('code');
+    });
+
+    it('maps a standalone hr html block to an hr token', () => {
+        expect(blockTypes('<hr>\n')).toEqual(['hr']);
+        expect(blockTypes('<hr class="x" />\n')).toEqual(['hr']);
+    });
+
+    it('splits div/hr/div into independent tokens', () => {
+        expect(blockTypes('<div>a</div>\n<hr>\n<div>b</div>\n')).toEqual(['html', 'hr', 'html']);
+    });
+
+    it('keeps hr nested inside a block as html', () => {
+        expect(blockTypes('<div>\n<hr>\n</div>\n')).toEqual(['html']);
     });
 
     it('keeps nested div structure intact', () => {
