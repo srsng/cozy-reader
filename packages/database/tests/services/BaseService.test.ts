@@ -117,7 +117,8 @@ class TestService extends BaseService<ItemRecord, ItemNew, ItemUpdate, ItemQuery
     }
 }
 
-function createItemRecord(overrides: ItemRecord = {}): ItemRecord {
+/** 模拟 plugin-sql 返回的原始数据库行（snake_case 键） */
+function createItemRow(overrides: ItemRecord = {}): ItemRecord {
     return {
         id: 1,
         title: 'Item',
@@ -125,6 +126,21 @@ function createItemRecord(overrides: ItemRecord = {}): ItemRecord {
         status: 'active',
         created_at: 100,
         deleted_at: null,
+        meta: '{"level":2}',
+        tags: '["a","b"]',
+        ...overrides
+    };
+}
+
+/** 服务输出记录（camelCase 键，JSON 字段已反序列化） */
+function createItemRecord(overrides: ItemRecord = {}): ItemRecord {
+    return {
+        id: 1,
+        title: 'Item',
+        count: 0,
+        status: 'active',
+        createdAt: 100,
+        deletedAt: null,
         meta: '{"level":2}',
         tags: '["a","b"]',
         ...overrides
@@ -144,7 +160,7 @@ describe('BaseService', () => {
             rowsAffected: 1,
             lastInsertId: 42
         });
-        vi.mocked(executor.executeSelect).mockResolvedValue([createItemRecord()]);
+        vi.mocked(executor.executeSelect).mockResolvedValue([createItemRow()]);
         service = new TestService();
     });
 
@@ -418,8 +434,8 @@ describe('BaseService', () => {
 
         it('应对每条记录反序列化 JSON 字段且非法 JSON 回退默认值', async () => {
             vi.mocked(executor.executeSelect).mockResolvedValueOnce([
-                createItemRecord({ meta: 'broken-json' }),
-                createItemRecord({ id: 2, meta: '{"level":7}' })
+                createItemRow({ meta: 'broken-json' }),
+                createItemRow({ id: 2, meta: '{"level":7}' })
             ]);
 
             const result = await service.list();
@@ -677,7 +693,7 @@ describe('BaseService', () => {
     describe('JSON 字段反序列化与记录校验', () => {
         it('null 值应按 nullable 配置保留或回退默认值', async () => {
             vi.mocked(executor.executeSelect).mockResolvedValueOnce([
-                createItemRecord({ meta: null, tags: null })
+                createItemRow({ meta: null, tags: null })
             ]);
 
             const result = await service.getById(1);
@@ -686,7 +702,7 @@ describe('BaseService', () => {
         });
 
         it('缺失字段应使用默认值', async () => {
-            const row = createItemRecord();
+            const row = createItemRow();
             delete row.meta;
             vi.mocked(executor.executeSelect).mockResolvedValueOnce([row]);
 
@@ -697,7 +713,7 @@ describe('BaseService', () => {
 
         it('非法 JSON 与空字符串应回退默认值', async () => {
             vi.mocked(executor.executeSelect).mockResolvedValueOnce([
-                createItemRecord({ meta: 'not-json', tags: '' })
+                createItemRow({ meta: 'not-json', tags: '' })
             ]);
 
             const result = await service.getById(1);
@@ -707,7 +723,7 @@ describe('BaseService', () => {
 
         it('非字符串值应记录警告并保留原值', async () => {
             vi.mocked(executor.executeSelect).mockResolvedValueOnce([
-                createItemRecord({ meta: { level: 9 }, tags: 42 })
+                createItemRow({ meta: { level: 9 }, tags: 42 })
             ]);
 
             const result = await service.getById(1);
@@ -732,14 +748,14 @@ describe('BaseService', () => {
                 ]
             });
             vi.mocked(executor.executeSelect).mockResolvedValueOnce([
-                createItemRecord({ meta: '{"level":"high"}' })
+                createItemRow({ meta: '{"level":"high"}' })
             ]);
 
             const invalid = await schemaService.getById(1);
             expect(invalid.data).toEqual(createItemRecord({ meta: { level: 0 } }));
 
             vi.mocked(executor.executeSelect).mockResolvedValueOnce([
-                createItemRecord({ meta: '{"level":3}' })
+                createItemRow({ meta: '{"level":3}' })
             ]);
 
             const valid = await schemaService.getById(1);
@@ -771,7 +787,7 @@ describe('BaseService', () => {
                 recordSchema: z.object({ title: z.string() })
             });
             vi.mocked(executor.executeSelect).mockResolvedValueOnce([
-                createItemRecord({ title: 123 })
+                createItemRow({ title: 123 })
             ]);
 
             const result = await strict.getById(1);

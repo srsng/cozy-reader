@@ -18,6 +18,10 @@ import { deserializeJSON } from '../core/serialization';
 import { validateRecord } from '../core/validation';
 import { logDatabaseWarn } from '../core/logging';
 
+function snakeToCamel(key: string): string {
+    return key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+}
+
 /**
  * JSON字段配置
  */
@@ -138,9 +142,10 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
     }
 
     /**
-     * 反序列化记录中的JSON字段
-     * @param record 数据库记录
-     * @returns 反序列化后的记录
+     * 反序列化记录：snake_case 列名转 camelCase，并解析 JSON 字段。
+     * plugin-sql 返回原始 snake_case 列名，TS 类型与消费方使用 camelCase。
+     * @param record 数据库记录（snake_case 键）
+     * @returns camelCase 记录
      */
     protected deserializeRecordJsonFields(record: Record<string, unknown>): T {
         if (!isRecord(record)) {
@@ -150,39 +155,45 @@ export abstract class BaseService<T, TNew, TUpdate, TQueryOptions extends BaseQu
             );
         }
 
+        const camelRecord: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(record)) {
+            camelRecord[snakeToCamel(key)] = value;
+        }
+
         // 如果没有JSON字段配置，直接返回（可能使用Zod验证）
         if (!this.config.jsonFields || this.config.jsonFields.length === 0) {
             const validated = this.config.recordSchema
-                ? validateRecord(record, this.config.recordSchema)
-                : (record as T);
+                ? validateRecord(camelRecord, this.config.recordSchema)
+                : (camelRecord as T);
             return validated;
         }
 
-        // 处理JSON字段
-        const deserialized: Record<string, unknown> = { ...record };
+        // 处理JSON字段（配置用 snake_case 字段名，记录已转 camelCase）
+        const deserialized: Record<string, unknown> = { ...camelRecord };
         for (const { fieldName, defaultValue, nullable, schema } of this.config.jsonFields) {
-            const value = record[fieldName];
+            const camelField = snakeToCamel(fieldName);
+            const value = camelRecord[camelField];
 
             if (value === null) {
                 if (nullable) {
-                    deserialized[fieldName] = null;
+                    deserialized[camelField] = null;
                 } else {
                     // 非nullable字段为null时使用默认值
-                    deserialized[fieldName] = defaultValue;
+                    deserialized[camelField] = defaultValue;
                 }
             } else if (value === undefined) {
                 // undefined值使用默认值
-                deserialized[fieldName] = defaultValue;
+                deserialized[camelField] = defaultValue;
             } else if (typeof value === 'string') {
                 // 字符串类型，尝试反序列化JSON并使用schema验证
-                deserialized[fieldName] = deserializeJSON(value, defaultValue, schema);
+                deserialized[camelField] = deserializeJSON(value, defaultValue, schema);
             } else {
                 // 非字符串类型（可能是已经反序列化的对象），记录警告并使用原值
                 // 如果原值不符合预期，使用默认值
                 logDatabaseWarn(
                     `Unexpected type for JSON field ${fieldName}: expected string, got ${typeof value}. Using original value.`
                 );
-                deserialized[fieldName] = value;
+                deserialized[camelField] = value;
             }
         }
 
