@@ -81,13 +81,12 @@ export class AnnotationService {
     }
 
     /**
-     * 获取所有注释（从运行时缓存）
+     * 获取所有注释（从运行时读模型）
      * @param bookKey 书籍键
      * @returns 笔记列表
      */
     getAnnotations(bookKey: string): BookNote[] {
-        const config = bookDataStore.getConfig(bookKey);
-        return config?.booknotes || [];
+        return bookDataStore.getBooknotes(bookKey);
     }
 
     /**
@@ -131,49 +130,52 @@ export class AnnotationService {
                         });
 
                         if (updateResult.success && updateResult.data) {
-                            // 更新运行时缓存
+                            // 更新运行时读模型
                             const updatedNote = commentToBookNote(
                                 updateResult.data,
                                 bookData.config?.bookHash
                             );
-                            const booknotes = bookData.config?.booknotes || [];
+                            const booknotes = bookDataStore.getBooknotes(bookKey);
                             const existingIndex = booknotes.findIndex(
                                 (item) => item.id === note.id
                             );
-                            if (existingIndex !== -1) {
-                                booknotes[existingIndex] = updatedNote;
-                            } else {
-                                booknotes.push(updatedNote);
-                            }
-                            bookDataStore.updateBooknotes(bookKey, booknotes);
+                            const next =
+                                existingIndex !== -1
+                                    ? booknotes.map((item, i) =>
+                                          i === existingIndex ? updatedNote : item
+                                      )
+                                    : [...booknotes, updatedNote];
+                            bookDataStore.updateBooknotes(bookKey, next);
                         }
                     }
                 } else {
                     // 创建新注释
                     const createResult = await CommentService.create(newComment);
                     if (createResult.success && createResult.data) {
-                        // 更新运行时缓存
+                        // 更新运行时读模型
                         const createdNote = commentToBookNote(
                             createResult.data,
                             bookData.config?.bookHash
                         );
-                        const booknotes = bookData.config?.booknotes || [];
-                        booknotes.push(createdNote);
-                        bookDataStore.updateBooknotes(bookKey, booknotes);
+                        bookDataStore.updateBooknotes(bookKey, [
+                            ...bookDataStore.getBooknotes(bookKey),
+                            createdNote
+                        ]);
                     }
                 }
             } else {
                 // 没有 uuid，直接创建
                 const createResult = await CommentService.create(newComment);
                 if (createResult.success && createResult.data) {
-                    // 更新运行时缓存
+                    // 更新运行时读模型
                     const createdNote = commentToBookNote(
                         createResult.data,
                         bookData.config?.bookHash
                     );
-                    const booknotes = bookData.config?.booknotes || [];
-                    booknotes.push(createdNote);
-                    bookDataStore.updateBooknotes(bookKey, booknotes);
+                    bookDataStore.updateBooknotes(bookKey, [
+                        ...bookDataStore.getBooknotes(bookKey),
+                        createdNote
+                    ]);
                 }
             }
         } catch (error) {
@@ -201,7 +203,7 @@ export class AnnotationService {
             }
 
             const bookId = bookData.book.id;
-            const booknotes = bookData.config?.booknotes || [];
+            const booknotes = bookDataStore.getBooknotes(bookKey);
             const existingNote = booknotes.find((item) => item.id === noteId && !item.deletedAt);
 
             if (!existingNote) {
@@ -235,15 +237,17 @@ export class AnnotationService {
                     });
 
                     if (updateResult.success && updateResult.data) {
-                        // 更新运行时缓存
+                        // 更新运行时读模型
                         const dbNote = commentToBookNote(
                             updateResult.data,
                             bookData.config?.bookHash
                         );
                         const index = booknotes.findIndex((item) => item.id === noteId);
                         if (index !== -1) {
-                            booknotes[index] = dbNote;
-                            bookDataStore.updateBooknotes(bookKey, booknotes);
+                            bookDataStore.updateBooknotes(
+                                bookKey,
+                                booknotes.map((item, i) => (i === index ? dbNote : item))
+                            );
                         }
                     }
                 }
@@ -286,15 +290,16 @@ export class AnnotationService {
                 }
             }
 
-            // 更新运行时缓存
-            const booknotes = bookData.config?.booknotes || [];
+            // 更新运行时读模型
+            const booknotes = bookDataStore.getBooknotes(bookKey);
             const index = booknotes.findIndex((item) => item.id === noteId);
             if (index !== -1) {
-                booknotes[index] = {
-                    ...booknotes[index]!,
-                    deletedAt: Date.now()
-                };
-                bookDataStore.updateBooknotes(bookKey, booknotes);
+                bookDataStore.updateBooknotes(
+                    bookKey,
+                    booknotes.map((item, i) =>
+                        i === index ? { ...item, deletedAt: Date.now() } : item
+                    )
+                );
             }
         } catch (error) {
             console.error('Failed to delete annotation:', error);

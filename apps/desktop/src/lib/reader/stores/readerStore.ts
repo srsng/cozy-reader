@@ -250,6 +250,35 @@ class ReaderStore {
     }
 
     /**
+     * 从数据库恢复进度（唯一真相 books.currentProgress）。
+     */
+    private async loadProgressFromDatabase(bookId: number): Promise<BookProgress | null> {
+        try {
+            const result = await BookService.getById(bookId);
+            if (!result.success || !result.data) return null;
+            const currentProgress = result.data.currentProgress as ReadingProgress | undefined;
+            const locator = locatorFromProgress(currentProgress);
+            const location = cfiOf(locator) ?? '';
+            if (!locator && !location) return null;
+            return {
+                location,
+                locator: locator ?? undefined,
+                sectionId: currentProgress?.sectionId ?? 0,
+                sectionHref: currentProgress?.sectionHref ?? '',
+                sectionLabel: currentProgress?.sectionLabel ?? '',
+                section: currentProgress?.section ?? { current: 0, total: 0 },
+                pageinfo: {
+                    current: currentProgress?.currentPage ?? 0,
+                    total: currentProgress?.totalPages ?? 0
+                },
+                timeinfo: currentProgress?.timeinfo ?? { section: 0, total: 0 }
+            };
+        } catch {
+            return null;
+        }
+    }
+
+    /**
      * 保存书籍配置快照到数据库。
      *
      * 阅读进度由 reader.progress source 独占写入，避免 book config source
@@ -657,46 +686,12 @@ class ReaderStore {
                 range
             };
 
-            // 只在 isPrimary 时更新 bookData.config（参考 readest 架构）
+            // owner 视图独占进度写入权；进度唯一真相是 books.currentProgress
             if (viewState.isPrimary) {
                 const bookUuid = parseBookUuid(key);
                 const bookData = bookDataStore.getBookData(bookUuid);
                 const bookId = bookData?.book?.id;
                 if (bookId && bookId > 0) {
-                    if (bookData) {
-                        // 检查位置或进度是否真正变化，避免不必要的更新
-                        const currentLocation = bookData.config?.location;
-                        const currentProgress = bookData.config?.progress;
-                        const newProgress =
-                            pageinfo.total > 0
-                                ? ([pageinfo.current, pageinfo.total] as [number, number])
-                                : undefined;
-
-                        const locationChanged = currentLocation !== location;
-                        const progressChanged =
-                            !currentProgress ||
-                            !newProgress ||
-                            currentProgress[0] !== newProgress[0] ||
-                            currentProgress[1] !== newProgress[1];
-
-                        // 只在位置或进度真正变化时才更新
-                        if (locationChanged || progressChanged) {
-                            const updatedConfig: BookConfig = {
-                                ...(bookData.config || { updatedAt: Date.now() }),
-                                location: location,
-                                locator,
-                                progress: newProgress,
-                                updatedAt: Date.now()
-                            };
-                            this.scheduleBookConfigSave({
-                                bookId,
-                                bookUuid,
-                                config: updatedConfig
-                            });
-                        }
-                    }
-
-                    // 保存完整阅读进度到数据库
                     this.progressSaveController.schedule(bookId, progress);
                 }
             }
@@ -775,36 +770,13 @@ class ReaderStore {
                     try {
                         const bookResult = await BookService.getById(book.id);
                         if (bookResult.success && bookResult.data) {
-                            const currentProgress = bookResult.data.currentProgress as
-                                | ReadingProgress
-                                | undefined;
-                            // locator 为真相；旧形状 bare cfi/location 读取兼容
-                            const locator = locatorFromProgress(currentProgress);
-                            const location = cfiOf(locator) ?? undefined;
-                            const progress =
-                                currentProgress?.currentPage && currentProgress?.totalPages
-                                    ? ([
-                                          currentProgress.currentPage,
-                                          currentProgress.totalPages
-                                      ] as [number, number])
-                                    : undefined;
-
                             const bookReaderSettings = bookResult.data.readerSettings as
                                 | Partial<ReaderSettings>
                                 | undefined;
-                            if (bookReaderSettings || location || progress || locator) {
-                                finalBookConfig = {
-                                    location: location,
-                                    locator: locator ?? undefined,
-                                    progress: progress,
-                                    readerSettings: bookReaderSettings,
-                                    updatedAt: bookResult.data.updatedAt * 1000 // 转换为毫秒
-                                };
-                            } else {
-                                finalBookConfig = {
-                                    updatedAt: bookResult.data.updatedAt * 1000
-                                };
-                            }
+                            finalBookConfig = {
+                                readerSettings: bookReaderSettings,
+                                updatedAt: bookResult.data.updatedAt * 1000 // 转换为毫秒
+                            };
                             // 保存到 BookDataStore
                             bookDataStore.setBookData(bookUuid, { config: finalBookConfig });
                         }
@@ -814,9 +786,18 @@ class ReaderStore {
                     }
                 }
 
-                // 加载书籍内容
-                const documentService = new DocumentService();
-                const bookDoc = await documentService.loadBookContent(book);
+                // 进度唯一真相 books.currentProgress，恢复到 viewState.progress
+                const restoredProgress = await this.loadProgressFromDatabase(book.id);
+
+                // 加载书籍内容（文本格式由 Markdown 组件渲染，无需 foliate 解析）
+                const isTextFormat = ['txt', 'md', 'markdown', 'html'].includes(
+                    book.format?.toLowerCase() ?? ''
+                );
+                let bookDoc: BookDoc | null = null;
+                if (!isTextFormat) {
+                    const documentService = new DocumentService();
+                    bookDoc = await documentService.loadBookContent(book);
+                }
 
                 // 更新 BookDataStore
                 bookDataStore.setBookData(bookUuid, {
@@ -875,6 +856,7 @@ class ReaderStore {
                                 error: null,
                                 readerSettings: mergedReaderSettings,
                                 bookDoc,
+                                progress: restoredProgress ?? viewState.progress,
                                 gridInsets: viewState.gridInsets ?? null
                             }
                         }

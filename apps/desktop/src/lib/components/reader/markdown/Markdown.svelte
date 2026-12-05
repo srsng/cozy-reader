@@ -49,7 +49,6 @@
 <script lang="ts">
     import { onMount, onDestroy, tick } from 'svelte';
     import { readerStore } from '$lib/reader/stores/readerStore';
-    import { bookDataStore } from '$lib/reader/stores/bookDataStore';
     import {
         textOffsetOf,
         rangeAtTextOffset,
@@ -63,9 +62,10 @@
     const tokens = $derived(lexMarkdown(content ?? ''));
 
     let containerRef: HTMLDivElement | null = $state(null);
+    let ready = $state(false);
 
     const saveProgress = debounce(() => {
-        if (!bookKey || !containerRef) return;
+        if (!bookKey || !containerRef || !ready) return;
         const scrollEl = document.scrollingElement ?? document.documentElement;
         const max = scrollEl.scrollHeight - scrollEl.clientHeight;
         const fraction = max > 0 ? scrollEl.scrollTop / max : 0;
@@ -88,8 +88,8 @@
     onMount(async () => {
         if (!bookKey) return;
         await tick();
-        const config = bookDataStore.getConfig(bookKey);
-        const offset = textOffsetFromLocator(config?.locator);
+        const progress = readerStore.getProgress(bookKey);
+        const offset = textOffsetFromLocator(progress?.locator);
         if (offset !== null && containerRef) {
             const range = rangeAtTextOffset(containerRef, offset);
             if (range) {
@@ -98,6 +98,7 @@
                 scrollEl.scrollTop = rect.top + scrollEl.scrollTop - 100;
             }
         }
+        ready = true;
         window.addEventListener('scroll', onScroll, { passive: true });
     });
 

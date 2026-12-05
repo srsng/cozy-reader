@@ -534,22 +534,14 @@ export interface BookSearchResult {
 }
 
 /**
- * 书籍配置
- * 存储书籍的阅读进度、笔记和设置
+ * 书籍配置：仅保留每书设置意图。
+ * 进度唯一真相是 books.currentProgress（viewState.progress 读模型），
+ * 批注唯一真相是 comments 表（bookDataStore.booknotes 读模型），
+ * 均不在此处存储。
  */
 export interface BookConfig {
     /** 书籍哈希值（可选，用于标识书籍版本） */
     bookHash?: string;
-    /** 阅读进度：[当前页码, 总页数]，页码从 1 开始（可选） */
-    progress?: [number, number];
-    /** 当前位置的 CFI（Canonical Fragment Identifier，可选） */
-    location?: string;
-    /** 格式无关位置坐标（text-offset 等非 epub 格式） */
-    locator?: import('@cozy-reader/database').Locator;
-    /** 当前位置的 XPointer（可选） */
-    xpointer?: string;
-    /** 书籍笔记列表（可选） */
-    booknotes?: BookNote[];
     /** 搜索配置（可选） */
     searchConfig?: Partial<BookSearchConfig>;
     /** 阅读器设置（可选，部分字段，覆盖全局设置） */

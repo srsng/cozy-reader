@@ -554,54 +554,26 @@
             applyMarginAndGap(view, settings, gridInsets);
 
             // 初始化视图位置（恢复阅读进度）
-            // 优先使用当前 viewState 中的 bookConfig，因为它可能已从数据库加载
-            const configToUse = bookConfig;
-            const lastLocation = configToUse?.location;
+            // 进度唯一真相是 books.currentProgress，经 viewState.progress 恢复
+            const restored = readerStore.getProgress(bookKey);
+            const lastLocation = restored?.location;
+            const pageInfo = restored?.pageinfo;
 
-            console.log('Restoring reading progress:', {
-                lastLocation,
-                progress: configToUse?.progress,
-                bookConfig: configToUse
-            });
-
-            // 恢复阅读进度（参考 readest）
             if (lastLocation && typeof lastLocation === 'string' && lastLocation.trim()) {
                 try {
-                    console.log('Restoring from location:', lastLocation);
                     await view.init({ lastLocation });
                 } catch (locationError) {
                     console.warn('Failed to restore location, trying progress:', locationError);
-                    // 如果 location 失败，尝试使用 progress
-                    const progress = configToUse?.progress;
-                    if (
-                        progress &&
-                        Array.isArray(progress) &&
-                        progress.length === 2 &&
-                        progress[0] > 0
-                    ) {
-                        const fraction = progress[0] / progress[1];
-                        console.log('Restoring from progress fraction:', fraction);
-                        await view.goToFraction(fraction);
+                    if (pageInfo && pageInfo.total > 0 && pageInfo.current > 0) {
+                        await view.goToFraction(pageInfo.current / pageInfo.total);
                     } else {
                         await view.goToFraction(0);
                     }
                 }
+            } else if (pageInfo && pageInfo.total > 0 && pageInfo.current > 0) {
+                await view.goToFraction(pageInfo.current / pageInfo.total);
             } else {
-                // 如果没有 location，尝试使用 progress
-                const progress = configToUse?.progress;
-                if (
-                    progress &&
-                    Array.isArray(progress) &&
-                    progress.length === 2 &&
-                    progress[0] > 0
-                ) {
-                    const fraction = progress[0] / progress[1];
-                    console.log('Restoring from progress fraction:', fraction);
-                    await view.goToFraction(fraction);
-                } else {
-                    console.log('No progress to restore, starting from beginning');
-                    await view.goToFraction(0);
-                }
+                await view.goToFraction(0);
             }
 
             readerStore.setViewInited(bookKey, true);

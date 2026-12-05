@@ -4,18 +4,9 @@
  */
 
 import { writable, type Writable, get } from 'svelte/store';
-import type { Book, DatabaseResult } from '@cozy-reader/database';
-import { BookService } from '@cozy-reader/database';
+import type { Book } from '@cozy-reader/database';
 import type { BookDoc, BookConfig, BookNote, BookSearchConfig } from '../types';
 import { parseBookUuid } from '../utils/bookKey';
-
-function assertDatabaseSuccess<T>(result: DatabaseResult<T>, action: string): T {
-    if (!result.success) {
-        throw new Error(`${action} failed: ${result.error}`);
-    }
-
-    return result.data;
-}
 
 /**
  * 书籍数据接口
@@ -40,8 +31,10 @@ export interface BookData {
  * BookDataStore 状态接口
  */
 interface BookDataStoreState {
-    /** 书籍数据映射，key 为书籍 ID */
+    /** 书籍数据映射，key 为书籍 uuid */
     booksData: Record<string, BookData>;
+    /** 批注读模型，key 为书籍 uuid；唯一真相是 comments 表，此处仅缓存 */
+    booknotes: Record<string, BookNote[]>;
 }
 
 /**
@@ -49,7 +42,8 @@ interface BookDataStoreState {
  */
 function createInitialState(): BookDataStoreState {
     return {
-        booksData: {}
+        booksData: {},
+        booknotes: {}
     };
 }
 
@@ -154,73 +148,29 @@ class BookDataStore {
     }
 
     /**
-     * 保存配置到数据库
+     * 获取批注读模型（唯一真相是 comments 表，此处仅缓存）
      */
-    async saveConfig(key: string, config: BookConfig): Promise<void> {
+    getBooknotes(key: string): BookNote[] {
         const id = this.extractBookId(key);
-        const bookData = get(this.store).booksData[id];
-        if (!bookData || !bookData.book) {
-            console.warn('No book data found for saving config:', key);
-            return;
-        }
-
-        try {
-            const bookId = bookData.book.id;
-            if (!bookId || bookId <= 0) {
-                console.error('Invalid book ID:', id);
-                return;
-            }
-
-            // 更新配置时间戳
-            const updatedConfig: BookConfig = {
-                ...config,
-                updatedAt: Date.now()
-            };
-
-            // 转换为 ReadingProgress 格式保存
-            const readingProgress = {
-                location: updatedConfig.location,
-                currentPage: updatedConfig.progress?.[0],
-                totalPages: updatedConfig.progress?.[1]
-            };
-
-            const result = await BookService.update(bookId, {
-                currentProgress: readingProgress
-            });
-            assertDatabaseSuccess(result, 'Save book config');
-
-            // 更新本地状态
-            this.setConfig(key, updatedConfig);
-        } catch (error) {
-            console.error('Failed to save config to database:', error);
-            throw error;
-        }
+        return get(this.store).booknotes[id] || [];
     }
 
     /**
-     * 更新笔记列表
+     * 更新批注读模型（全量替换语义）
      */
-    updateBooknotes(key: string, booknotes: BookNote[]): BookConfig | undefined {
+    updateBooknotes(key: string, booknotes: BookNote[]): void {
         const id = this.extractBookId(key);
-        const bookData = get(this.store).booksData[id];
-        if (!bookData) {
-            console.warn('No book data found for updating booknotes:', key);
-            return undefined;
-        }
-
-        // 去重：基于 id-type-cfi 组合
         const dedupedBooknotes = Array.from(
-            new Map(booknotes.map((item) => [`${item.id}-${item.type}-${item.cfi}`, item])).values()
+            new Map(booknotes.map((item) => [item.id, item])).values()
         );
 
-        const updatedConfig: BookConfig = {
-            ...bookData.config,
-            booknotes: dedupedBooknotes,
-            updatedAt: Date.now()
-        };
-
-        this.setConfig(key, updatedConfig);
-        return updatedConfig;
+        this.store.update((state) => ({
+            ...state,
+            booknotes: {
+                ...state.booknotes,
+                [id]: dedupedBooknotes
+            }
+        }));
     }
 
     /**
@@ -259,9 +209,11 @@ class BookDataStore {
         const id = this.extractBookId(keyOrId);
         this.store.update((state) => {
             const { [id]: _, ...rest } = state.booksData;
+            const { [id]: __, ...restNotes } = state.booknotes;
             return {
                 ...state,
-                booksData: rest
+                booksData: rest,
+                booknotes: restNotes
             };
         });
     }

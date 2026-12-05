@@ -49,3 +49,33 @@ describe('reader 身份结构约束', () => {
         expect(offenders.map(relative)).toEqual([]);
     });
 });
+
+describe('reader 单一真相结构约束', () => {
+    const files = collectImplementationFiles(readerRoot);
+
+    it('BookConfig 类型不含进度/批注字段（进度真相=books.currentProgress，批注真相=comments 表）', () => {
+        const typesSource = readFileSync(resolve(readerRoot, 'types.ts'), 'utf-8');
+        const bookConfigMatch = typesSource.match(/export interface BookConfig \{[\s\S]*?\n\}/);
+        expect(bookConfigMatch).not.toBeNull();
+        const body = bookConfigMatch![0];
+        expect(body).not.toMatch(/\blocation\s*[?:]/);
+        expect(body).not.toMatch(/\bprogress\s*[?:]/);
+        expect(body).not.toMatch(/\bbooknotes\s*[?:]/);
+        expect(body).not.toMatch(/\blocator\s*[?:]/);
+    });
+
+    it('禁止从 BookConfig 读取批注（config.booknotes）', () => {
+        const offenders = files.filter((file) => {
+            const source = readFileSync(file, 'utf-8');
+            return /config\??\.booknotes/.test(source);
+        });
+        expect(offenders.map(relative)).toEqual([]);
+    });
+
+    it('setProgress 不再向 bookConfig 写进度（无 scheduleBookConfigSave 于 setProgress）', () => {
+        const storeSource = readFileSync(resolve(readerRoot, 'stores/readerStore.ts'), 'utf-8');
+        const setProgressMatch = storeSource.match(/setProgress\([\s\S]*?\n    \}\n/);
+        expect(setProgressMatch).not.toBeNull();
+        expect(setProgressMatch![0]).not.toContain('scheduleBookConfigSave');
+    });
+});

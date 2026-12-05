@@ -83,11 +83,10 @@ class NotebookStore {
     }
 
     /**
-     * 加载笔记（从 BookDataStore 运行时缓存）
+     * 加载笔记（从 BookDataStore 批注读模型）
      */
     loadNotes(bookKey: string): void {
-        const config = bookDataStore.getConfig(bookKey);
-        const booknotes = config?.booknotes || [];
+        const booknotes = bookDataStore.getBooknotes(bookKey);
 
         this.store.update((state) => ({
             ...state,
