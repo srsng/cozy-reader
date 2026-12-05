@@ -249,7 +249,8 @@ describe('registerAction', () => {
     });
 
     it('adds text input, dialog, and command palette guards to action keybindings by default', () => {
-        const { commandService, menuService, keybindingManager, context } = createServices();
+        const { commandService, menuService, keybindingManager, context, appState } =
+            createServices();
         keybindingManager.setContextKeyService(context.contextKeys);
         const action: ActionDefinition = {
             id: 'window.toggleDevtools',
@@ -267,30 +268,31 @@ describe('registerAction', () => {
         };
 
         registerAction(action, { commandService, menuService, keybindingManager });
-        setAppContextState(context.appState, ContextKey.WindowDevtoolsAvailable, true);
-        setAppContextState(context.appState, ContextKey.TextInputFocus, false);
-        setAppContextState(context.appState, ContextKey.DialogOpen, false);
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, false);
+        setAppContextState(appState, ContextKey.WindowDevtoolsAvailable, true);
+        setAppContextState(appState, ContextKey.TextInputFocus, false);
+        setAppContextState(appState, ContextKey.DialogOpen, false);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, false);
 
         const combination = { key: 'i', modifiers: [ModifierKey.Ctrl, ModifierKey.Shift] };
         expect(keybindingManager.inspect(combination).matched?.commandId).toBe(
             'window.toggleDevtools'
         );
 
-        setAppContextState(context.appState, ContextKey.TextInputFocus, true);
+        setAppContextState(appState, ContextKey.TextInputFocus, true);
         expect(keybindingManager.inspect(combination).matched).toBeNull();
 
-        setAppContextState(context.appState, ContextKey.TextInputFocus, false);
-        setAppContextState(context.appState, ContextKey.DialogOpen, true);
+        setAppContextState(appState, ContextKey.TextInputFocus, false);
+        setAppContextState(appState, ContextKey.DialogOpen, true);
         expect(keybindingManager.inspect(combination).matched).toBeNull();
 
-        setAppContextState(context.appState, ContextKey.DialogOpen, false);
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, true);
+        setAppContextState(appState, ContextKey.DialogOpen, false);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, true);
         expect(keybindingManager.inspect(combination).matched).toBeNull();
     });
 
     it('can opt action keybindings into command palette execution', () => {
-        const { commandService, menuService, keybindingManager, context } = createServices();
+        const { commandService, menuService, keybindingManager, context, appState } =
+            createServices();
         keybindingManager.setContextKeyService(context.contextKeys);
         const action: ActionDefinition = {
             id: 'zoom.in',
@@ -306,15 +308,15 @@ describe('registerAction', () => {
         };
 
         registerAction(action, { commandService, menuService, keybindingManager });
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, true);
-        setAppContextState(context.appState, ContextKey.TextInputFocus, true);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, true);
+        setAppContextState(appState, ContextKey.TextInputFocus, true);
 
         expect(
             keybindingManager.inspect({ key: '=', modifiers: [ModifierKey.Ctrl] }).matched
                 ?.commandId
         ).toBe('zoom.in');
 
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, false);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, false);
 
         expect(
             keybindingManager.inspect({ key: '=', modifiers: [ModifierKey.Ctrl] }).matched
@@ -424,7 +426,8 @@ describe('registerAction', () => {
     });
 
     it('merges action requirements into command, menu, and keybinding conditions', async () => {
-        const { commandService, menuService, keybindingManager, context } = createServices();
+        const { commandService, menuService, keybindingManager, context, appState } =
+            createServices();
         const action: ActionDefinition = {
             id: 'window.toggleDevtools',
             title: '打开开发者工具',
@@ -443,12 +446,12 @@ describe('registerAction', () => {
         registerAction(action, { commandService, menuService, keybindingManager });
         const combination = { key: 'i', modifiers: [ModifierKey.Ctrl, ModifierKey.Shift] };
 
-        setAppContextState(context.appState, ContextKey.WindowDevtoolsAvailable, false);
+        setAppContextState(appState, ContextKey.WindowDevtoolsAvailable, false);
         await expectNotCommitted(commandService, { commandId: 'window.toggleDevtools' });
         expect(menuService.getVisibleItems(MenuId.CommandPalette)).toHaveLength(0);
         expect(keybindingManager.inspect(combination).matched).toBeNull();
 
-        setAppContextState(context.appState, ContextKey.WindowDevtoolsAvailable, true);
+        setAppContextState(appState, ContextKey.WindowDevtoolsAvailable, true);
         await expectCommitted(commandService, { commandId: 'window.toggleDevtools' });
         expect(menuService.getVisibleItems(MenuId.CommandPalette)).toHaveLength(1);
         expect(keybindingManager.inspect(combination).matched?.commandId).toBe(
@@ -457,7 +460,8 @@ describe('registerAction', () => {
     });
 
     it('keeps action requirements when keybindings define their own conditions', () => {
-        const { commandService, menuService, keybindingManager, context } = createServices();
+        const { commandService, menuService, keybindingManager, context, appState } =
+            createServices();
         keybindingManager.setContextKeyService(context.contextKeys);
         const action: ActionDefinition = {
             id: 'window.toggleDevtools',
@@ -477,11 +481,11 @@ describe('registerAction', () => {
         registerAction(action, { commandService, menuService, keybindingManager });
         const combination = { key: 'i', modifiers: [ModifierKey.Ctrl, ModifierKey.Shift] };
 
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, true);
-        setAppContextState(context.appState, ContextKey.WindowDevtoolsAvailable, false);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, true);
+        setAppContextState(appState, ContextKey.WindowDevtoolsAvailable, false);
         expect(keybindingManager.inspect(combination).matched).toBeNull();
 
-        setAppContextState(context.appState, ContextKey.WindowDevtoolsAvailable, true);
+        setAppContextState(appState, ContextKey.WindowDevtoolsAvailable, true);
         expect(keybindingManager.inspect(combination).matched?.commandId).toBe(
             'window.toggleDevtools'
         );

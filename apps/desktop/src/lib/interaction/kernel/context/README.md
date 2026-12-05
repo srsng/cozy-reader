@@ -5,7 +5,7 @@
 `interaction/kernel/context` 提供交互条件判断内核：
 
 1. context key 快照存取
-2. 表达式解析、求值与诊断
+2. 表达式求值与诊断（解析引擎复用中立 `$lib/conditions/expression`）
 3. projection 注册与冲突检查
 
 ## 公开接口

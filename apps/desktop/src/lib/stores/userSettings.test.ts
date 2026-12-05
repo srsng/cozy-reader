@@ -81,6 +81,27 @@ describe('user settings store', () => {
         expect(storeSave).not.toHaveBeenCalled();
     });
 
+    it('does not schedule a save from the initial subscription of a missing-titlebar archive', async () => {
+        vi.useFakeTimers();
+        storeGet.mockResolvedValue({ base: { zoom: 1.1 } });
+        const { loadUserSettings } = userSettingsModule;
+
+        const settings = await loadUserSettings();
+        // 初始订阅同步值不得进入 dirty save；titlebar 缺失只补空结构，不合成 contribution 布局。
+        const unsubscribe = settings.subscribe(() => {});
+        expect(get(settings).layout.layoutConfigs.titlebar).toEqual({
+            left: [],
+            center: [],
+            right: []
+        });
+        expect(settings.isDirty()).toBe(false);
+
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(storeSet).not.toHaveBeenCalled();
+        expect(storeSave).not.toHaveBeenCalled();
+        unsubscribe();
+    });
+
     it('propagates manual save failures', async () => {
         vi.useFakeTimers();
         const { loadUserSettings, saveUserSettingsManually } = userSettingsModule;

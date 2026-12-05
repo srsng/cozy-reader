@@ -1,3 +1,11 @@
+import {
+    legacyButtonTypeToContributionId,
+    type LegacyBarConfig,
+    type LegacyButtonConfig
+} from './layoutLegacy';
+
+export type { LegacyBarConfig, LegacyButtonConfig } from './layoutLegacy';
+
 export interface LayoutSettings {
     titlebar: boolean;
     header: boolean;
@@ -47,131 +55,12 @@ export interface BarConfig {
     right: TitleBarItemConfig[];
 }
 
-export type ButtonConfig = TitleBarItemConfig;
-
-export type LegacyButtonConfig = {
-    name?: string;
-    type?: ButtonType;
-    enabled?: boolean;
-    order?: number;
-    mode?: undefined | 'icon' | 'text';
-    customProps?: Record<string, any>;
-    contributionId?: string;
-    id?: string;
-    iconId?: TitleBarIconId;
-    titleOverride?: string;
-};
-
-export type LegacyBarConfig = {
-    left?: LegacyButtonConfig[];
-    center?: LegacyButtonConfig[];
-    right?: LegacyButtonConfig[];
-};
-
 export type TitleBarItemMoveTarget = {
     section: BarSection;
     index: number;
 };
 
-export type TitleBarContributionLayoutDescriptor = {
-    id: TitleBarContributionId;
-    order?: number;
-    category?: string;
-    defaultSection?: BarSection;
-};
-
 const BAR_SECTIONS: BarSection[] = ['left', 'center', 'right'];
-
-// 定义 enum
-export enum ButtonTypeEnum {
-    Home = 'home',
-    Back = 'back',
-    Settings = 'settings',
-    BackgroundSettings = 'background-settings',
-    Refresh = 'refresh',
-    Zoom = 'zoom',
-    AppIcon = 'app-icon',
-    AppTitle = 'app-title',
-    AlwaysOnTop = 'always-on-top',
-    Drag = 'drag',
-    Minimize = 'minimize',
-    Maximize = 'maximize',
-    Fullscreen = 'fullscreen',
-    Close = 'close',
-    ThemeToggle = 'theme-toggle',
-    Custom = 'custom'
-}
-
-// 从 enum 生成 union type
-export type ButtonType = `${ButtonTypeEnum}`;
-
-// 获取所有按钮类型的辅助函数
-export const ALL_BUTTON_TYPES = Object.values(ButtonTypeEnum);
-
-// 为了向后兼容，也可以直接使用 enum 值
-export const ButtonType = ButtonTypeEnum;
-
-// 按钮类型的名称映射
-export const buttonTypeLabels: Record<ButtonType, string> = {
-    home: '主页',
-    back: '返回',
-    settings: '设置',
-    refresh: '刷新',
-    zoom: '缩放',
-    'app-icon': '应用图标',
-    'app-title': '应用标题',
-    'always-on-top': '置顶',
-    drag: '拖拽',
-    minimize: '最小化',
-    maximize: '最大化',
-    fullscreen: '全屏',
-    close: '关闭',
-    'theme-toggle': '主题切换',
-    custom: '自定义',
-    'background-settings': '背景设置'
-};
-
-export const legacyButtonTypeToContributionId: Record<ButtonType, TitleBarContributionId> = {
-    home: 'navigate.home',
-    back: 'navigate.back',
-    settings: 'navigate.settings',
-    'background-settings': 'navigate.backgroundSettings',
-    refresh: 'window.refresh',
-    zoom: 'app.zoom',
-    'app-icon': 'app.icon',
-    'app-title': 'app.title',
-    'always-on-top': 'window.toggleAlwaysOnTop',
-    drag: 'window.dragRegion',
-    minimize: 'window.minimize',
-    maximize: 'window.maximize',
-    fullscreen: 'window.toggleFullscreen',
-    close: 'window.close',
-    'theme-toggle': 'app.themeToggle',
-    custom: 'legacy.custom'
-};
-
-export const titleBarContributionDefaultIconIds = new Map<TitleBarContributionId, TitleBarIconId>([
-    ['app.icon', 'app'],
-    ['app.zoom', 'zoom'],
-    ['app.themeToggle', 'theme'],
-    ['window.dragRegion', 'move'],
-    ['navigate.home', 'home'],
-    ['navigate.back', 'arrow-left'],
-    ['navigate.settings', 'settings'],
-    ['navigate.backgroundSettings', 'wallpaper'],
-    ['window.refresh', 'refresh'],
-    ['window.toggleAlwaysOnTop', 'pin'],
-    ['window.toggleFullscreen', 'fullscreen'],
-    ['window.minimize', 'min'],
-    ['window.maximize', 'max'],
-    ['window.close', 'close']
-]);
-
-export function getDefaultTitleBarIconId(
-    contributionId: TitleBarContributionId
-): TitleBarIconId | undefined {
-    return titleBarContributionDefaultIconIds.get(contributionId);
-}
 
 const NULLBarConfig: BarConfig = {
     left: [],
@@ -179,98 +68,16 @@ const NULLBarConfig: BarConfig = {
     right: []
 };
 
-export const DefaultTitleBarConfig: BarConfig = {
-    left: [
-        {
-            id: 'navigate.home',
-            contributionId: 'navigate.home',
-            enabled: true,
-            order: 0
-        },
-        {
-            id: 'navigate.settings',
-            contributionId: 'navigate.settings',
-            enabled: true,
-            order: 1
-        },
-        {
-            id: 'navigate.backgroundSettings',
-            contributionId: 'navigate.backgroundSettings',
-            enabled: true,
-            order: 2
-        },
-        {
-            id: 'window.refresh',
-            contributionId: 'window.refresh',
-            enabled: true,
-            order: 3
-        },
-        {
-            id: 'app.zoom',
-            contributionId: 'app.zoom',
-            enabled: true,
-            order: 4
-        },
-        {
-            id: 'navigate.back',
-            contributionId: 'navigate.back',
-            enabled: true,
-            order: 999
-        }
-    ],
-    center: [
-        {
-            id: 'app.icon',
-            contributionId: 'app.icon',
-            enabled: true,
-            order: 0
-        },
-        {
-            id: 'app.title',
-            contributionId: 'app.title',
-            enabled: true,
-            order: 1
-        }
-    ],
-    right: [
-        {
-            id: 'app.themeToggle',
-            contributionId: 'app.themeToggle',
-            enabled: true,
-            order: 0
-        },
-        {
-            id: 'window.toggleAlwaysOnTop',
-            contributionId: 'window.toggleAlwaysOnTop',
-            enabled: true,
-            order: 1
-        },
-        {
-            id: 'window.minimize',
-            contributionId: 'window.minimize',
-            enabled: true,
-            order: 2
-        },
-        {
-            id: 'window.maximize',
-            contributionId: 'window.maximize',
-            enabled: true,
-            order: 3
-        },
-        {
-            id: 'window.close',
-            contributionId: 'window.close',
-            enabled: true,
-            order: 4
-        }
-    ]
-};
-
 export const DefaultFootBarConfig: BarConfig = NULLBarConfig;
 export const DefaultSideBarConfig: BarConfig = NULLBarConfig;
 
+/**
+ * 持久化结构默认值：titlebar 为空配置。
+ * 当前可用 contribution 集合只在 titlebar query 层参与只读合成，
+ * 不在恢复/合并阶段补全，也不在 load 阶段写回 settings.json。
+ */
 export const DefaultLayoutConfigs: LayoutConfigs = {
-    titlebar: DefaultTitleBarConfig,
+    titlebar: NULLBarConfig,
     footbar: DefaultFootBarConfig,
     sidebar: DefaultSideBarConfig
 };
@@ -311,7 +118,7 @@ export function cloneBarConfig(config: BarConfig): BarConfig {
 }
 
 export function normalizeTitleBarConfig(config?: LegacyBarConfig | BarConfig | null): BarConfig {
-    const source = config ?? DefaultTitleBarConfig;
+    const source = config ?? NULLBarConfig;
     const normalized: BarConfig = { left: [], center: [], right: [] };
     const usedIds = new Set<string>();
 
@@ -450,67 +257,24 @@ export function removeTitleBarItem(config: BarConfig, itemId: string): BarConfig
     return normalizeTitleBarConfig(next);
 }
 
-export function completeTitleBarConfig(
-    config: LegacyBarConfig | BarConfig | undefined | null,
-    contributions: TitleBarContributionLayoutDescriptor[]
-): BarConfig {
-    const next = normalizeTitleBarConfig(config);
-    const existingContributionIds = new Set(
-        BAR_SECTIONS.flatMap((section) => next[section].map((item) => item.contributionId))
-    );
-
-    for (const contribution of contributions) {
-        if (existingContributionIds.has(contribution.id)) continue;
-
-        const section = getDefaultTitleBarSection(contribution);
-        next[section] = [
-            ...next[section],
-            createTitleBarItem(contribution.id, next[section].length, {
-                id: createUniqueTitleBarItemId(contribution.id, next),
-                enabled: false
-            })
-        ];
-        existingContributionIds.add(contribution.id);
-    }
-
-    return normalizeTitleBarConfig(next);
-}
-
 export function addTitleBarItem(
     config: BarConfig,
     section: BarSection,
     contributionId: TitleBarContributionId,
-    options: { iconId?: TitleBarIconId; titleOverride?: string } = {}
+    options: { enabled?: boolean; iconId?: TitleBarIconId; titleOverride?: string } = {}
 ): BarConfig {
     const next = normalizeTitleBarConfig(config);
     next[section] = [
         ...next[section],
         createTitleBarItem(contributionId, next[section].length, {
             id: createUniqueTitleBarItemId(contributionId, next),
+            enabled: options.enabled,
             iconId: options.iconId,
             titleOverride: options.titleOverride
         })
     ];
 
     return normalizeTitleBarConfig(next);
-}
-
-function getDefaultTitleBarSection(contribution: TitleBarContributionLayoutDescriptor): BarSection {
-    if (contribution.defaultSection) return contribution.defaultSection;
-
-    for (const section of BAR_SECTIONS) {
-        if (
-            DefaultTitleBarConfig[section].some((item) => item.contributionId === contribution.id)
-        ) {
-            return section;
-        }
-    }
-
-    if (contribution.id === 'app.icon' || contribution.id === 'app.title') return 'center';
-    if (contribution.id === 'window.dragRegion') return 'center';
-    if (contribution.category === 'window' || contribution.category === 'theme') return 'right';
-
-    return 'left';
 }
 
 function migrateTitleBarItem(

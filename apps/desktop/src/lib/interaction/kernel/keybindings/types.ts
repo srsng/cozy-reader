@@ -6,31 +6,11 @@ import type {
     CommandScope
 } from '$lib/interaction/kernel/commands';
 import type { PlatformName } from '$lib/platform/types';
+import type { KeybindingSettings, UserKeybindingRule } from '$lib/settings/Keybindings';
+
+export type { KeybindingSettings, UserKeybindingRule };
 
 export type KeybindingSource = 'default' | 'feature' | 'user' | 'legacy';
-
-export type UserKeybindingRule =
-    | {
-          id: string;
-          disabled: true;
-      }
-    | {
-          id: string;
-          commandScope?: CommandScope;
-          commandId: CommandReference;
-          key: string;
-          when?: string;
-          allowInTextInput?: boolean;
-          allowWhenDialogOpen?: boolean;
-          allowWhenCommandPaletteOpen?: boolean;
-          payload?: CommandPayload;
-          args?: CommandPayload[];
-          disabled?: false;
-      };
-
-export type KeybindingSettings = {
-    rules: UserKeybindingRule[];
-};
 
 /** 修饰键枚举。 */
 export enum ModifierKey {

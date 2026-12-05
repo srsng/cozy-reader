@@ -1,15 +1,6 @@
-import { Effect } from '@tauri-apps/api/window';
-
 export type AppThemeMode = 'light' | 'dark' | 'system';
 export type AppThemeType = 'standard' | 'four_colors' | 'pony';
 export type AppThemeEffects = 'none' | 'mica' | 'acrylic' | 'blur';
-
-export const toEffects = {
-    mica: [Effect.Mica],
-    acrylic: [Effect.Acrylic],
-    blur: [Effect.Blur],
-    none: []
-};
 // export interface ThemeDataMap {
 // 	standard: StandardThemeData;
 // 	four_colors: FourColorsThemeData;

@@ -4,7 +4,6 @@ import { ContextKey } from '$lib/interaction/kernel/context';
 import { MenuId } from '$lib/interaction/kernel/menus';
 import type { AppThemeEffects } from '$lib/settings/Theme';
 import { defineActions, defineKnownAction, registerActionDefinitions } from '../actionManifest';
-import { updateSettings } from '../commandHelpers';
 import { defineInteractionContribution } from '../types';
 
 const themeEffectSchema = z.enum(['none', 'mica', 'acrylic', 'blur']);
@@ -45,10 +44,8 @@ export const themeActionDefinitions = defineActions([
         command: {
             canRun: canUseThemeEffect,
             argsSchema: themeEffectArgsSchema,
-            run: async (context, effect) => {
-                updateSettings(context, (settings) => {
-                    settings.theme.effects = effect;
-                });
+            run: (context, effect) => {
+                context.settings.setThemeEffect(effect);
             }
         },
         menus: [

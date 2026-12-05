@@ -26,6 +26,8 @@ flowchart LR
         AppRoute["routes/+layout\napp 根布局"]
         UI["routes/components\nUI 展示与执行入口"]
         AppRuntime["state/stores/settings/platform\n应用运行时状态"]
+        SettingsPort["settings/commandPort\nSettingsCommandPort 窄端口"]
+        Conditions["conditions/expression\n中立条件表达式引擎"]
         ReaderRoute["routes/reader/+layout\nreader 路由装配"]
         ReaderInteraction["reader/interaction\nreader feature 包"]
         ReaderRuntime["reader stores/runtime\nreader 运行时状态"]
@@ -45,6 +47,8 @@ flowchart LR
     Workbench --> Kernel
     Workbench --> AppRuntime
     Contributions --> Kernel
+    Contributions -. "仅类型" .-> SettingsPort
+    KContext --> Conditions
 
     ReaderRoute --> Workbench
     ReaderRoute --> ReaderInteraction
@@ -77,13 +81,15 @@ flowchart LR
         CTypes["types\nInteractionContribution / Builder"]
         CAction["actionManifest\nActionDefinition 转换注册"]
         CHelpers["commandContext / commandHelpers\napp command helper"]
+        CShellPort["appShellPort\nephemeral UI 窄端口"]
         CFeatures["app-shell / navigation / theme / window / zoom\n全局内建 feature"]
         CDefault["createDefaultAppContributions\n默认全局贡献组合"]
     end
 
     subgraph Workbench["workbench"]
         WAdapters["adapters\n默认 CommandContext 适配"]
-        WQueries["queries\ncommand palette / titlebar"]
+        WTitlebarRegistry["titlebarRegistry\n默认图标 / 出厂布局 / section 推断"]
+        WQueries["queries\ncommand palette / titlebar / titlebarLayout 合成"]
         WRuntime["runtime\ncreateAppServices / WORKBENCH"]
     end
 
@@ -103,7 +109,9 @@ flowchart LR
     CAction --> KKeybindings
     CHelpers --> KCommands
     CHelpers --> KContext
+    CHelpers --> CShellPort
     CFeatures --> CAction
+    CFeatures --> CShellPort
     CFeatures --> KCommands
     CFeatures --> KContext
     CFeatures --> KMenus
@@ -115,6 +123,7 @@ flowchart LR
     WQueries --> KCommands
     WQueries --> KMenus
     WQueries --> KKeybindings
+    WQueries --> WTitlebarRegistry
     WRuntime --> WAdapters
     WRuntime --> WQueries
     WRuntime --> CDefault

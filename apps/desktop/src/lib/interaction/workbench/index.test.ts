@@ -5,8 +5,10 @@ describe('interaction workbench public api', () => {
     it('exposes only UI-facing facade and query entrypoints', () => {
         expect(Object.keys(workbench).sort()).toEqual([
             'WORKBENCH',
+            'completeTitleBarConfig',
             'createCommandPaletteQuery',
-            'createTitleBarQuery'
+            'createTitleBarQuery',
+            'synthesizeTitleBarConfig'
         ]);
         expect(workbench.WORKBENCH.description).toBe('InteractionWorkbench');
         expect(typeof workbench.createCommandPaletteQuery).toBe('function');

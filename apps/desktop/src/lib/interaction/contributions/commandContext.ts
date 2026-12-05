@@ -1,8 +1,5 @@
-import type { UserSettings } from '$lib/settings';
-import type { AppThemeEffects } from '$lib/settings/Theme';
-import type { AppState } from '$lib/state/app-state';
+import type { SettingsCommandPort } from '$lib/settings/commandPort';
 import type { BgSettingsTab, SettingsTab } from '$lib/utils/route.svelte';
-import type { Writable } from 'svelte/store';
 import type {
     AnyCommandDefinition as KernelAnyCommandDefinition,
     CommandArgs,
@@ -14,6 +11,7 @@ import type {
     KnownCommandId
 } from '$lib/interaction/kernel/commands';
 import type { ContextKeyService } from '$lib/interaction/kernel/context';
+import type { AppShellCommandActions } from './appShellPort';
 
 export type {
     CommandArgs,
@@ -43,10 +41,6 @@ export type WindowCommandActions = {
     toggleFullscreen: () => void | Promise<void>;
 };
 
-export type ThemeCommandActions = {
-    setEffect: (effect: AppThemeEffects) => void | Promise<void>;
-};
-
 export type NavigationCommandActions = {
     back: () => void;
     backgroundSettings: (tab?: BgSettingsTab) => void;
@@ -56,11 +50,10 @@ export type NavigationCommandActions = {
 };
 
 export type CommandContext = CommandExecutionContext & {
-    appState: Writable<AppState>;
+    appShell: AppShellCommandActions;
     contextKeys: ContextKeyService;
     navigation: NavigationCommandActions;
-    theme: ThemeCommandActions;
-    userSettings: Writable<UserSettings>;
+    settings: SettingsCommandPort;
     window: WindowCommandActions;
 };
 

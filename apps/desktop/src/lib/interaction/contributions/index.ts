@@ -14,6 +14,7 @@ import { registerActionDefinitions } from './actionManifest';
 
 export * from './types';
 export * from './actionManifest';
+export * from './appShellPort';
 export * from './commandContext';
 export * from './commandHelpers';
 export * from './app-shell';

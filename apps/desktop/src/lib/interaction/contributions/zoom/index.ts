@@ -2,8 +2,8 @@ import * as z from 'zod';
 import type { CommandSpec } from '$lib/interaction/kernel/commands';
 import { ModifierKey } from '$lib/interaction/kernel/keybindings';
 import { MenuId } from '$lib/interaction/kernel/menus';
+import { DEFAULT_ZOOM, ZOOM_STEP } from '$lib/settings/Base';
 import { defineActions, defineKnownAction, registerActionDefinitions } from '../actionManifest';
-import { DEFAULT_ZOOM, ZOOM_STEP, getStoreValue, setZoom } from '../commandHelpers';
 import { defineInteractionContribution } from '../types';
 
 const noArgsSchema = z.tuple([]);
@@ -26,8 +26,7 @@ export const zoomActionDefinitions = defineActions([
         command: {
             argsSchema: noArgsSchema,
             run: (context) => {
-                const settings = getStoreValue(context.userSettings);
-                setZoom(context, settings.base.zoom + ZOOM_STEP);
+                context.settings.setZoom(context.settings.getZoom() + ZOOM_STEP);
             }
         },
         menus: [
@@ -53,8 +52,7 @@ export const zoomActionDefinitions = defineActions([
         command: {
             argsSchema: noArgsSchema,
             run: (context) => {
-                const settings = getStoreValue(context.userSettings);
-                setZoom(context, settings.base.zoom - ZOOM_STEP);
+                context.settings.setZoom(context.settings.getZoom() - ZOOM_STEP);
             }
         },
         menus: [
@@ -79,7 +77,7 @@ export const zoomActionDefinitions = defineActions([
         keywords: ['zoom', '重置'],
         command: {
             argsSchema: noArgsSchema,
-            run: (context) => setZoom(context, DEFAULT_ZOOM)
+            run: (context) => context.settings.setZoom(DEFAULT_ZOOM)
         },
         menus: [
             {

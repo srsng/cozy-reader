@@ -1,17 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import {
     addTitleBarItem,
-    completeTitleBarConfig,
-    DefaultTitleBarConfig,
+    cloneBarConfig,
+    DefaultLayoutSettings,
     migrateTitleBarConfig,
     moveTitleBarItem,
     moveTitleBarItemByDirection,
+    normalizeTitleBarConfig,
     removeTitleBarItem,
     setTitleBarItemEnabled,
     swapTitleBarItemOrder,
     toggleTitleBarItem,
-    updateTitleBarItem
+    updateTitleBarItem,
+    type BarConfig
 } from './Layout';
+
+const sampleConfig: BarConfig = {
+    left: [
+        { id: 'navigate.home', contributionId: 'navigate.home', enabled: true, order: 0 },
+        { id: 'navigate.settings', contributionId: 'navigate.settings', enabled: true, order: 1 },
+        { id: 'navigate.back', contributionId: 'navigate.back', enabled: true, order: 2 }
+    ],
+    center: [{ id: 'app.icon', contributionId: 'app.icon', enabled: true, order: 0 }],
+    right: [
+        {
+            id: 'window.toggleAlwaysOnTop',
+            contributionId: 'window.toggleAlwaysOnTop',
+            enabled: true,
+            order: 0
+        },
+        { id: 'window.close', contributionId: 'window.close', enabled: true, order: 1 }
+    ]
+};
 
 describe('titlebar layout config', () => {
     it('migrates legacy button types to contribution ids', () => {
@@ -33,8 +53,34 @@ describe('titlebar layout config', () => {
         expect(config.right[0].contributionId).toBe('window.close');
     });
 
+    it('normalizes missing config to an empty structure without contribution knowledge', () => {
+        expect(normalizeTitleBarConfig(undefined)).toEqual({ left: [], center: [], right: [] });
+        expect(migrateTitleBarConfig(null)).toEqual({ left: [], center: [], right: [] });
+        expect(DefaultLayoutSettings.layoutConfigs.titlebar).toEqual({
+            left: [],
+            center: [],
+            right: []
+        });
+    });
+
+    it('normalizes section order and deduplicates item ids', () => {
+        const config = normalizeTitleBarConfig({
+            left: [
+                { id: 'dup', contributionId: 'navigate.home', enabled: true, order: 5 },
+                { id: 'dup', contributionId: 'navigate.back', enabled: true, order: 1 }
+            ]
+        });
+
+        expect(config.left.map((item) => item.id)).toEqual(['dup-2', 'dup']);
+        expect(config.left.map((item) => item.order)).toEqual([0, 1]);
+        expect(config.left.map((item) => item.contributionId)).toEqual([
+            'navigate.back',
+            'navigate.home'
+        ]);
+    });
+
     it('returns immutable updates for move, toggle, add, and remove', () => {
-        const original = DefaultTitleBarConfig;
+        const original = cloneBarConfig(sampleConfig);
         const moved = moveTitleBarItem(
             original,
             { section: 'left', index: 0 },
@@ -60,38 +106,8 @@ describe('titlebar layout config', () => {
         expect(removed.right.some((item) => item.id === added.right[0].id)).toBe(false);
     });
 
-    it('completes missing titlebar contributions as disabled items', () => {
-        const config = completeTitleBarConfig(
-            {
-                left: [
-                    {
-                        id: 'navigate.home',
-                        contributionId: 'navigate.home',
-                        enabled: true,
-                        order: 0
-                    }
-                ]
-            },
-            [
-                { id: 'navigate.home', category: 'navigation' },
-                { id: 'window.close', category: 'window' },
-                { id: 'app.title', category: 'application' }
-            ]
-        );
-
-        expect(config.left.find((item) => item.contributionId === 'navigate.home')?.enabled).toBe(
-            true
-        );
-        expect(config.right.find((item) => item.contributionId === 'window.close')?.enabled).toBe(
-            false
-        );
-        expect(config.center.find((item) => item.contributionId === 'app.title')?.enabled).toBe(
-            false
-        );
-    });
-
     it('sets titlebar item enabled state without removing it from layout', () => {
-        const disabled = setTitleBarItemEnabled(DefaultTitleBarConfig, 'navigate.home', false);
+        const disabled = setTitleBarItemEnabled(sampleConfig, 'navigate.home', false);
         const enabled = setTitleBarItemEnabled(disabled, 'navigate.home', true);
 
         expect(disabled.left.find((item) => item.id === 'navigate.home')?.enabled).toBe(false);
@@ -100,7 +116,7 @@ describe('titlebar layout config', () => {
     });
 
     it('updates item presentation metadata without changing layout identity', () => {
-        const updated = updateTitleBarItem(DefaultTitleBarConfig, 'navigate.home', (item) => ({
+        const updated = updateTitleBarItem(sampleConfig, 'navigate.home', (item) => ({
             ...item,
             iconId: 'command',
             titleOverride: '自定义主页'
@@ -113,9 +129,8 @@ describe('titlebar layout config', () => {
     });
 
     it('removes a titlebar item from all sections', () => {
-        const config = addTitleBarItem(DefaultTitleBarConfig, 'center', 'theme.effects.blur');
+        const config = addTitleBarItem(sampleConfig, 'center', 'theme.effects.blur');
         const added = config.center.find((item) => item.contributionId === 'theme.effects.blur');
-
         expect(added).toBeDefined();
 
         const removed = removeTitleBarItem(config, added!.id);
@@ -128,23 +143,24 @@ describe('titlebar layout config', () => {
     });
 
     it('moves titlebar items across sections without mutating the original config', () => {
+        const original = cloneBarConfig(sampleConfig);
         const moved = moveTitleBarItem(
-            DefaultTitleBarConfig,
+            original,
             { section: 'left', index: 0 },
             { section: 'right', index: 1 }
         );
 
-        expect(DefaultTitleBarConfig.left[0].contributionId).toBe('navigate.home');
-        expect(moved.right.map((item) => item.contributionId).slice(0, 3)).toEqual([
-            'app.themeToggle',
+        expect(original.left[0].contributionId).toBe('navigate.home');
+        expect(moved.right.map((item) => item.contributionId)).toEqual([
+            'window.toggleAlwaysOnTop',
             'navigate.home',
-            'window.toggleAlwaysOnTop'
+            'window.close'
         ]);
     });
 
     it('swaps titlebar items within a section in both directions', () => {
-        const movedRight = swapTitleBarItemOrder(DefaultTitleBarConfig, 'left', 0, 1);
-        const movedLeft = swapTitleBarItemOrder(DefaultTitleBarConfig, 'left', 1, -1);
+        const movedRight = swapTitleBarItemOrder(sampleConfig, 'left', 0, 1);
+        const movedLeft = swapTitleBarItemOrder(sampleConfig, 'left', 1, -1);
 
         expect(movedRight.left.map((item) => item.contributionId).slice(0, 2)).toEqual([
             'navigate.settings',
@@ -157,8 +173,8 @@ describe('titlebar layout config', () => {
     });
 
     it('moves titlebar items across section boundaries by visual direction', () => {
-        const movedRight = moveTitleBarItemByDirection(DefaultTitleBarConfig, 'left', 5, 1);
-        const movedLeft = moveTitleBarItemByDirection(DefaultTitleBarConfig, 'center', 0, -1);
+        const movedRight = moveTitleBarItemByDirection(sampleConfig, 'left', 2, 1);
+        const movedLeft = moveTitleBarItemByDirection(sampleConfig, 'center', 0, -1);
 
         expect(movedRight.center[0].contributionId).toBe('navigate.back');
         expect(movedRight.left.some((item) => item.contributionId === 'navigate.back')).toBe(false);

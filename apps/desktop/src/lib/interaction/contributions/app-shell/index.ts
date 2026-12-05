@@ -2,7 +2,6 @@ import * as z from 'zod';
 import { ContextKey } from '$lib/interaction/kernel/context';
 import { ModifierKey } from '$lib/interaction/kernel/keybindings';
 import type { CommandSpec } from '$lib/interaction/kernel/commands';
-import { setAppCommandPaletteOpen, toggleAppCommandPaletteOpen } from '$lib/stores/appState';
 import { defineActions, defineKnownAction, registerActionDefinitions } from '../actionManifest';
 import { defineInteractionContribution } from '../types';
 
@@ -25,7 +24,7 @@ export const appShellActionDefinitions = defineActions([
         command: {
             argsSchema: noArgsSchema,
             run: (context) => {
-                toggleAppCommandPaletteOpen(context.appState);
+                context.appShell.toggleCommandPaletteOpen();
             }
         },
         keybindings: [
@@ -55,7 +54,7 @@ export const appShellActionDefinitions = defineActions([
             enablement: ContextKey.CommandPaletteOpen,
             argsSchema: noArgsSchema,
             run: (context) => {
-                setAppCommandPaletteOpen(context.appState, false);
+                context.appShell.setCommandPaletteOpen(false);
             }
         },
         keybindings: [

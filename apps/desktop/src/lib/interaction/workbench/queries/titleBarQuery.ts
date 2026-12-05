@@ -1,7 +1,8 @@
 import { MenuId, type MenuContribution, type MenuService } from '$lib/interaction/kernel/menus';
-import { getDefaultTitleBarIconId, type TitleBarIconId } from '$lib/settings/Layout';
+import type { TitleBarIconId } from '$lib/settings/Layout';
 import type { Disposable } from '$lib/utils/disposable';
 import { getCommandInvocationKey } from '$lib/interaction/kernel/commands';
+import { getDefaultTitleBarIconId } from '../titlebarRegistry';
 
 export type TitleBarContributionKind = 'menu' | 'component';
 

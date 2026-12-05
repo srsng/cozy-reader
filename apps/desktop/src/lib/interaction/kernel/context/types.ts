@@ -1,13 +1,15 @@
-export type ContextKeyPrimitiveValue = boolean | number | string | null | undefined;
+import type {
+    ConditionExpression,
+    ConditionInspection,
+    ConditionPrimitiveValue,
+    ConditionSnapshot,
+    ConditionValue
+} from '$lib/conditions/expression';
 
-export type ContextKeyValue =
-    | ContextKeyPrimitiveValue
-    | readonly ContextKeyPrimitiveValue[]
-    | Record<string, ContextKeyPrimitiveValue>;
-
-export type ContextKeySnapshot = Record<string, ContextKeyValue>;
-
-export type ContextKeyExpression = string | undefined;
+export type ContextKeyPrimitiveValue = ConditionPrimitiveValue;
+export type ContextKeyValue = ConditionValue;
+export type ContextKeySnapshot = ConditionSnapshot;
+export type ContextKeyExpression = ConditionExpression;
 
 /** 从外部运行时派生 context key 的投影。 */
 export type ContextKeyProjection = {
@@ -17,13 +19,7 @@ export type ContextKeyProjection = {
 };
 
 /** context 表达式检查结果。 */
-export type ContextKeyInspection = {
-    expression: ContextKeyExpression;
-    matches: boolean;
-    referencedKeys: readonly string[];
-    snapshot: ContextKeySnapshot;
-    error?: Error;
-};
+export type ContextKeyInspection = ConditionInspection;
 
 /** 应用级内置 context key。 */
 export const ContextKey = {

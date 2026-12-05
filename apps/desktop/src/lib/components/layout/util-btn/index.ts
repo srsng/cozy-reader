@@ -1,4 +1,4 @@
-import type { ButtonType } from '$lib/settings/Layout';
+import type { ButtonType } from '$lib/settings/layoutLegacy';
 import type { Component } from 'svelte';
 
 import GoHomeButton from './go-home.svelte';

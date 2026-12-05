@@ -981,17 +981,17 @@ pnpm check:desktop
 测试：
 
 1. `settings/Layout.test.ts`
-   - legacy config migrate
-   - normalize section/order/id
-   - 不依赖 titlebar registry 也能规范化已有配置
+    - legacy config migrate
+    - normalize section/order/id
+    - 不依赖 titlebar registry 也能规范化已有配置
 
 2. titlebar registry/query 测试
-   - 默认 contribution layout
-   - icon 映射
-   - 缺失 contribution 只读合成
-   - query 合成不触发 settings store 写回
-   - load 后初始订阅不触发 `settings.json` 保存
-   - 显式保存标题栏配置时才写回合成后的 `BarConfig`
+    - 默认 contribution layout
+    - icon 映射
+    - 缺失 contribution 只读合成
+    - query 合成不触发 settings store 写回
+    - load 后初始订阅不触发 `settings.json` 保存
+    - 显式保存标题栏配置时才写回合成后的 `BarConfig`
 
 验证：
 
@@ -1058,19 +1058,19 @@ pnpm test
 保留并扩展：
 
 1. `settings/user-settings.test.ts`
-   - 默认值
-   - merge defaults
-   - 旧配置兼容
+    - 默认值
+    - merge defaults
+    - 旧配置兼容
 
 2. `settings/Layout.test.ts`
-   - layout migrate
-   - titlebar normalize
-   - legacy config 兼容
+    - layout migrate
+    - titlebar normalize
+    - legacy config 兼容
 
 3. titlebar query / registry 测试
-   - contribution descriptors 默认 layout
-   - 已保存配置与 descriptors 的只读合成
-   - 合成不写回 `UserSettings`
+    - contribution descriptors 默认 layout
+    - 已保存配置与 descriptors 的只读合成
+    - 合成不写回 `UserSettings`
 
 ### interaction 测试
 

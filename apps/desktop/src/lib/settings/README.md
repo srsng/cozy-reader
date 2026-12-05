@@ -16,12 +16,26 @@
 
 ## 文件结构
 
-- `Base.ts` - 基础设置（语言、日志级别、缩放等）
+- `Base.ts` - 基础设置（语言、日志级别、缩放常量与 clampZoom 等）
 - `Theme.ts` - 主题设置（模式、类型、效果等）
-- `Layout.ts` - 布局设置（标题栏、页眉、页脚等）
+- `Layout.ts` - 布局持久化结构（BarConfig、normalize/migrate、纯 BarConfig 工具）
+- `layoutLegacy.ts` - legacy button type 到 contribution id 的迁移映射
+- `Keybindings.ts` - 用户快捷键设置与规则类型
 - `background.ts` - 背景设置（全局背景、图片背景等）
 - `user-settings.ts` - 用户设置主接口，组合所有子设置
+- `registryTypes.ts` / `registry.ts` - 静态 settings contribution registry（schema/group/viewmodel、条件求值、搜索）
+- `registryEntries.ts` - 内建 base/theme contributions 与全局 `settingsRegistry`
+- `registryApi.ts` - 兼容 facade，供旧 `settings-registry` 路径 re-export
+- `commandPort.ts` - `SettingsCommandPort` 窄端口类型（仅类型）
+- `commandPortAdapter.ts` - 端口实现，settings 内唯一允许接 Svelte settings store 的文件
 - `index.ts` - 导出所有设置类型和默认值
+
+## 依赖方向
+
+- 纯 core（Base/Theme/Layout/background/Keybindings/user-settings/commandPort）不依赖 interaction、components、stores、state、Tauri 或 DOM。
+- `registry*.ts` 只依赖纯 core 与 `$lib/conditions/expression`，不依赖 store 或平台。
+- titlebar contribution 知识（默认布局、图标映射）在 `interaction/workbench/titlebarRegistry.ts`，由 query 层只读合成，不写回 settings。
+- `settings-registry/` 仅为迁移期 re-export facade。
 
 ## 使用方式
 

@@ -5,19 +5,7 @@ export const DEFAULT_LIGHT_OVERLAY_OPACITY = 1 - DEFAULT_LIGHT_OPACITY; // 太�
 export const DEFAULT_DARK_OVERLAY_OPACITY = DEFAULT_DARK_OPACITY;
 export const DEFAULT_ANIMATION_DURATION = 300;
 
-import { mode } from 'mode-watcher';
 import type { AppThemeType, AppThemeData, SomeThemeData } from './Theme';
-
-export function get_default_opacity() {
-    switch (mode.current) {
-        case 'dark':
-            return DEFAULT_DARK_OPACITY;
-        case 'light':
-            return DEFAULT_LIGHT_OPACITY;
-        default:
-            return DEFAULT_OPACITY;
-    }
-}
 
 // 主题不透明度配置
 export interface ThemeOpacity {

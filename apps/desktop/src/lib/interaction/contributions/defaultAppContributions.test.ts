@@ -293,19 +293,18 @@ describe('default actions', () => {
         expect(blurThemeContribution).toBeDefined();
         await expectMenuCommitted(menuService, blurThemeContribution!);
         expect(getStoreValue(userSettings).theme.effects).toBe('blur');
-        expect(context.theme.setEffect).not.toHaveBeenCalled();
+        // theme.effects 只提交状态；平台效果由 ThemeRuntime 兑现，command 无平台端口。
     });
 
     it('updates theme effect intent without applying platform effects directly', async () => {
         const { commandService, context, userSettings } = createServices();
         setSettingsContextState(userSettings, ContextKey.ThemeEffects, 'none');
-        vi.mocked(context.theme.setEffect).mockRejectedValue(new Error('platform failed'));
 
         await expectCommandCommitted(commandService, 'theme.effects.set', 'blur');
 
         expect(getStoreValue(userSettings).theme.effects).toBe('blur');
         expect(context.contextKeys.get(ContextKey.ThemeEffects)).toBe('blur');
-        expect(context.theme.setEffect).not.toHaveBeenCalled();
+        // theme.effects 只提交状态；平台效果由 ThemeRuntime 兑现，command 无平台端口。
     });
 
     it('registers window chrome actions in the command palette', async () => {
@@ -531,5 +530,53 @@ describe('default actions', () => {
         expect(menuService.isToggled(fullscreenContribution)).toBe(true);
         expect(menuService.getDisplayTitle(fullscreenContribution)).toBe('退出全屏');
         expect(menuService.isToggled(micaThemeContribution)).toBe(true);
+    });
+
+    it('clamps zoom through the settings command port before committing', async () => {
+        const { commandService, userSettings } = createServices();
+
+        for (let i = 0; i < 80; i += 1) {
+            await expectCommandCommitted(commandService, 'zoom.in');
+        }
+        expect(getStoreValue(userSettings).base.zoom).toBe(4);
+
+        for (let i = 0; i < 100; i += 1) {
+            await expectCommandCommitted(commandService, 'zoom.out');
+        }
+        expect(getStoreValue(userSettings).base.zoom).toBe(0.375);
+
+        await expectCommandCommitted(commandService, 'zoom.reset');
+        expect(getStoreValue(userSettings).base.zoom).toBe(1);
+    });
+
+    it('does not commit always-on-top state when the platform call fails', async () => {
+        const { commandService, context, userSettings } = createServices();
+        setSettingsContextState(userSettings, ContextKey.WindowAlwaysOnTop, false);
+        vi.mocked(context.window.setAlwaysOnTop).mockRejectedValue(new Error('platform failed'));
+
+        await expect(
+            executeCommandDetailed(commandService, 'window.setAlwaysOnTop', true)
+        ).resolves.toMatchObject({
+            status: 'failed',
+            reasonCode: 'handler_error',
+            stage: 'runtime_effect'
+        });
+
+        expect(getStoreValue(userSettings).base.alwaysOnTop).toBe(false);
+        expect(context.contextKeys.get(ContextKey.WindowAlwaysOnTop)).toBe(false);
+    });
+
+    it('routes app-shell commands through the narrow appShell port', async () => {
+        const { commandService, context, appState } = createServices();
+        const toggleSpy = vi.spyOn(context.appShell, 'toggleCommandPaletteOpen');
+        const setSpy = vi.spyOn(context.appShell, 'setCommandPaletteOpen');
+
+        await expectCommandCommitted(commandService, 'app.showCommands');
+        expect(toggleSpy).toHaveBeenCalledOnce();
+        expect(getStoreValue(appState).ui.commandPaletteOpen).toBe(true);
+
+        await expectCommandCommitted(commandService, 'app.closeCommands');
+        expect(setSpy).toHaveBeenCalledWith(false);
+        expect(getStoreValue(appState).ui.commandPaletteOpen).toBe(false);
     });
 });

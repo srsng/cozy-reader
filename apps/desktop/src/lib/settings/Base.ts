@@ -30,3 +30,13 @@ export const DefaultBaseSettings: BaseSettings = {
     bodyTransparent: 1,
     layoutControlsOutline: true
 };
+
+export const MIN_ZOOM = 0.375;
+export const MAX_ZOOM = 4;
+export const DEFAULT_ZOOM = 1;
+export const ZOOM_STEP = 0.0625;
+
+/** 将缩放值限制在允许范围内。 */
+export function clampZoom(value: number): number {
+    return Math.min(Math.max(value, MIN_ZOOM), MAX_ZOOM);
+}

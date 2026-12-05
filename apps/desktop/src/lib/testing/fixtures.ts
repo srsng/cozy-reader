@@ -1,9 +1,10 @@
 import { vi } from 'vitest';
 import { writable, type Writable } from 'svelte/store';
 import { CommandRouter, CommandService } from '$lib/interaction/kernel/commands';
-import type { CommandContext } from '$lib/interaction/contributions';
+import type { AppShellCommandActions, CommandContext } from '$lib/interaction/contributions';
 import { createDefaultAppContributions } from '$lib/interaction/contributions';
 import type { InteractionBuilder, InteractionContribution } from '$lib/interaction/contributions';
+import { createSettingsCommandPort } from '$lib/settings/commandPortAdapter';
 import {
     ContextKey,
     ContextKeyService,
@@ -19,7 +20,8 @@ import {
     setAppTextInputFocus,
     setAppThemeEffectAvailabilityForTest,
     setAppWindowDevtoolsAvailable,
-    setAppWindowFullscreen
+    setAppWindowFullscreen,
+    toggleAppCommandPaletteOpen
 } from '$lib/stores/appState';
 import { registerAppContextProjection } from '$lib/state/contextSnapshot';
 import { LogLevel } from '$lib/types';
@@ -95,8 +97,13 @@ export function createTestCommandContext(options: TestCommandContextOptions = {}
     if (options.projectAppContext === true) {
         registerAppContextProjection(contextKeys, appState, userSettings);
     }
+    const appShell: AppShellCommandActions = {
+        isCommandPaletteOpen: () => getStoreValue(appState).ui.commandPaletteOpen,
+        setCommandPaletteOpen: (open) => setAppCommandPaletteOpen(appState, open),
+        toggleCommandPaletteOpen: () => toggleAppCommandPaletteOpen(appState)
+    };
     const context: CommandContext = {
-        appState,
+        appShell,
         contextKeys,
         navigation: {
             back: vi.fn(),
@@ -105,10 +112,7 @@ export function createTestCommandContext(options: TestCommandContextOptions = {}
             home: vi.fn(),
             settings: vi.fn()
         },
-        theme: {
-            setEffect: vi.fn()
-        },
-        userSettings,
+        settings: createSettingsCommandPort({ userSettings }),
         window: {
             close: vi.fn(),
             maximize: vi.fn(),

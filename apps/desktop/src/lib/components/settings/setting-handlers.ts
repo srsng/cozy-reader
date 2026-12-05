@@ -2,8 +2,8 @@ import { mode, resetMode, setMode } from 'mode-watcher';
 import { setLocale } from '$lib/paraglide/runtime';
 import type { UserSettings } from '$lib/settings';
 import type { AppLanguageCode } from '$lib/settings/Base';
-import type { AppThemeMode, AppThemeType, StdTDName } from '$lib/settings/Theme';
-import { applyFourColorsHue, applyThemeType } from '$lib/theme/themeUtils';
+import type { AppThemeMode, AppThemeType, PonyName, StdTDName } from '$lib/settings/Theme';
+import { applyPonyName, applyThemeType } from '$lib/theme/themeUtils';
 import { updateName } from '$lib/theme/standard';
 import { setNestedValue, type SettingKey, type SettingViewModel } from '$lib/settings-registry';
 
@@ -18,6 +18,11 @@ type SettingHandler = (
     context: SettingHandlerContext
 ) => void;
 
+/**
+ * settings-page immediate effect state：同步写 UserSettings 并立即兑现 in-process effect。
+ * `theme.data.four_colors.hue` 不在此列：它是 runtime-observed state，
+ * 副作用唯一 owner 是 ThemeRuntime（见 docs/settings-system/design.md）。
+ */
 export const settingHandlers: Partial<Record<SettingActionKey, SettingHandler>> = {
     'base.langCode': (entry, value, { settings }) => {
         const langCode = value as AppLanguageCode;
@@ -41,10 +46,10 @@ export const settingHandlers: Partial<Record<SettingActionKey, SettingHandler>> 
         updateName(themeName);
         setNestedValue(settings as unknown as Record<string, unknown>, entry.key, themeName);
     },
-    'theme.data.four_colors.hue': (entry, value, { settings }) => {
-        const hue = Number(value);
-        setNestedValue(settings as unknown as Record<string, unknown>, entry.key, hue);
-        applyFourColorsHue(hue);
+    'theme.data.pony.name': (entry, value, { settings }) => {
+        const ponyName = value as PonyName;
+        setNestedValue(settings as unknown as Record<string, unknown>, entry.key, ponyName);
+        applyPonyName(ponyName);
     }
 };
 

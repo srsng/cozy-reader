@@ -175,12 +175,13 @@ describe('reader command actions', () => {
 
     it('registers reader commands through palette and keybindings when a book is active', async () => {
         const runtime = createReaderRuntime({ activeBookKey: 'book-1', hasBook: true });
-        const { commandRouter, menuService, keybindingManager, context } = createServices(runtime);
+        const { commandRouter, menuService, keybindingManager, context, appState } =
+            createServices(runtime);
         await setReaderProjectionState({
             bookKeys: ['book-1'],
             activeBookKey: 'book-1'
         });
-        setAppContextState(context.appState, ContextKey.TextInputFocus, false);
+        setAppContextState(appState, ContextKey.TextInputFocus, false);
 
         expect(
             isCommandExecutionCommitted(
@@ -223,7 +224,7 @@ describe('reader command actions', () => {
 
     it('rejects invalid reader payloads before execution', async () => {
         const runtime = createReaderRuntime({ activeBookKey: 'book-1', hasBook: true });
-        const { commandRouter, context } = createServices(runtime);
+        const { commandRouter, context, appState } = createServices(runtime);
         await setReaderProjectionState({
             bookKeys: ['book-1'],
             activeBookKey: 'book-1'
@@ -249,7 +250,7 @@ describe('reader command actions', () => {
 
     it('keeps reader commands disabled when no reader book is open', async () => {
         const runtime = createReaderRuntime({ activeBookKey: 'book-1', hasBook: true });
-        const { commandRouter, menuService, context } = createServices(runtime);
+        const { commandRouter, menuService, context, appState } = createServices(runtime);
         await setReaderProjectionState();
 
         expect(canInspectReaderCommand(commandRouter, ReaderCommandId.PageNext)).toBe(false);
@@ -274,20 +275,20 @@ describe('reader command actions', () => {
 
     it('isolates reader navigation keybindings while the command palette is open', async () => {
         const runtime = createReaderRuntime({ activeBookKey: 'book-1', hasBook: true });
-        const { commandRouter, keybindingManager, context } = createServices(runtime);
+        const { commandRouter, keybindingManager, context, appState } = createServices(runtime);
         await setReaderProjectionState({
             bookKeys: ['book-1'],
             activeBookKey: 'book-1'
         });
-        setAppContextState(context.appState, ContextKey.TextInputFocus, false);
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, false);
+        setAppContextState(appState, ContextKey.TextInputFocus, false);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, false);
 
         expect(canInspectReaderCommand(commandRouter, ReaderCommandId.PageNext)).toBe(true);
         expect(keybindingManager.inspect({ key: 'Right', modifiers: [] }).matched?.commandId).toBe(
             'reader.page.next'
         );
 
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, true);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, true);
 
         expect(canInspectReaderCommand(commandRouter, ReaderCommandId.PageNext)).toBe(true);
         expect(keybindingManager.inspect({ key: 'Right', modifiers: [] }).matched).toBeNull();
@@ -296,7 +297,7 @@ describe('reader command actions', () => {
 
     it('maps arrow keys and hjkl with vi direction semantics in vertical-section mode', async () => {
         const runtime = createReaderRuntime({ activeBookKey: 'book-1', hasBook: true });
-        const { keybindingManager, context, readerSettings } = createServices(runtime);
+        const { keybindingManager, context, readerSettings, appState } = createServices(runtime);
         await setReaderProjectionState({
             bookKeys: ['book-1'],
             activeBookKey: 'book-1'
@@ -306,8 +307,8 @@ describe('reader command actions', () => {
             arrowKeyNavigationMode: 'vertical-section-horizontal-page'
         });
         await Promise.resolve();
-        setAppContextState(context.appState, ContextKey.TextInputFocus, false);
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, false);
+        setAppContextState(appState, ContextKey.TextInputFocus, false);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, false);
 
         expectNavigationKey(keybindingManager, 'Left', ReaderCommandId.PagePrevious);
         expectNavigationKey(keybindingManager, 'h', ReaderCommandId.PagePrevious);
@@ -322,7 +323,7 @@ describe('reader command actions', () => {
 
     it('maps arrow keys and hjkl with vi direction semantics in vertical-page mode', async () => {
         const runtime = createReaderRuntime({ activeBookKey: 'book-1', hasBook: true });
-        const { keybindingManager, context, readerSettings } = createServices(runtime);
+        const { keybindingManager, context, readerSettings, appState } = createServices(runtime);
         await setReaderProjectionState({
             bookKeys: ['book-1'],
             activeBookKey: 'book-1'
@@ -332,8 +333,8 @@ describe('reader command actions', () => {
             arrowKeyNavigationMode: 'vertical-page-horizontal-section'
         });
         await Promise.resolve();
-        setAppContextState(context.appState, ContextKey.TextInputFocus, false);
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, false);
+        setAppContextState(appState, ContextKey.TextInputFocus, false);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, false);
 
         expectNavigationKey(keybindingManager, 'Up', ReaderCommandId.PagePrevious);
         expectNavigationKey(keybindingManager, 'k', ReaderCommandId.PagePrevious);
@@ -352,13 +353,13 @@ describe('reader command actions', () => {
             hasBook: true,
             settingsOpen: true
         });
-        const { commandRouter, keybindingManager, context } = createServices(runtime);
+        const { commandRouter, keybindingManager, context, appState } = createServices(runtime);
         await setReaderProjectionState({
             bookKeys: ['book-1'],
             activeBookKey: 'book-1',
             settingsOpen: true
         });
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, false);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, false);
 
         expect(
             isCommandExecutionCommitted(
@@ -370,14 +371,14 @@ describe('reader command actions', () => {
             'reader.settings.close'
         );
 
-        setAppContextState(context.appState, ContextKey.TextInputFocus, true);
+        setAppContextState(appState, ContextKey.TextInputFocus, true);
 
         expect(keybindingManager.inspect({ key: 'Esc', modifiers: [] }).matched?.commandId).toBe(
             'reader.settings.close'
         );
-        setAppContextState(context.appState, ContextKey.TextInputFocus, false);
+        setAppContextState(appState, ContextKey.TextInputFocus, false);
 
-        setAppContextState(context.appState, ContextKey.CommandPaletteOpen, true);
+        setAppContextState(appState, ContextKey.CommandPaletteOpen, true);
 
         expect(canInspectReaderCommand(commandRouter, ReaderCommandId.SettingsClose)).toBe(true);
         expect(keybindingManager.inspect({ key: 'Esc', modifiers: [] }).matched?.commandId).toBe(
@@ -392,7 +393,7 @@ describe('reader command actions', () => {
             hasBook: true,
             settingsOpen: true
         });
-        const { commandRouter, menuService, context } = createServices(runtime);
+        const { commandRouter, menuService, context, appState } = createServices(runtime);
         await setReaderProjectionState({
             bookKeys: ['book-1'],
             activeBookKey: 'book-1',

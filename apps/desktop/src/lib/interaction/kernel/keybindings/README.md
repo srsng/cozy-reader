@@ -37,7 +37,7 @@
 - `userKeybindingRuleToStaticKeybinding()`
 - `KeybindingExecutionReport`
 - `KeybindingExecutionReporter`
-- 快捷键类型、平台差异映射与用户快捷键规则类型
+- 快捷键类型、平台差异映射与用户快捷键规则类型（`UserKeybindingPayload` / `UserKeybindingRule` / `KeybindingSettings` 归属 `settings/Keybindings.ts`，本模块 type-only 导入并 re-export）
 
 `KeybindingManager.onDidChange()` 只表示合成后的 keybinding 集合需要重新读取。它是 invalidation 信号，不承诺精确事件次数；`destroy()` 属于 teardown，只清理注册状态与 listener，不触发 change。
 

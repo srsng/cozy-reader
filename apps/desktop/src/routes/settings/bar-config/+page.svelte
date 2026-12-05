@@ -13,13 +13,13 @@
     import {
         addTitleBarItem,
         cloneBarConfig,
-        completeTitleBarConfig,
-        DefaultTitleBarConfig,
         normalizeTitleBarConfig,
         type BarConfig,
         type BarSection,
         type TitleBarItemConfig
     } from '$lib/settings/Layout';
+    import { completeTitleBarConfig } from '$lib/interaction/workbench/queries/titlebarLayout';
+    import { DefaultTitleBarConfig } from '$lib/interaction/workbench/titlebarRegistry';
     import TitleBarPreview from '$lib/components/forms/bar/TitleBarPreview.svelte';
     import TitleBarSelectedItemPanel from '$lib/components/forms/bar/TitleBarSelectedItemPanel.svelte';
     import {

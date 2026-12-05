@@ -1,5 +1,6 @@
 import AppIcon from '$lib/components/common/app-icon.svelte';
-import { getDefaultTitleBarIconId, type TitleBarIconId } from '$lib/settings/Layout';
+import type { TitleBarIconId } from '$lib/settings/Layout';
+import { getDefaultTitleBarIconId } from '$lib/interaction/workbench/titlebarRegistry';
 import {
     ArrowLeft,
     ChevronLeft,

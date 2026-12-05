@@ -29,12 +29,14 @@ describe('createAppServices', () => {
     });
 
     it('assembles default app interaction services through the workbench runtime', async () => {
-        const { context, appState } = createTestCommandContext({ projectAppContext: true });
+        const { context, appState, userSettings } = createTestCommandContext({
+            projectAppContext: true
+        });
         createDefaultCommandContextMock.mockReturnValue(context);
 
         const services = createAppServices({
             appState,
-            userSettings: context.userSettings
+            userSettings
         });
 
         try {
@@ -60,12 +62,14 @@ describe('createAppServices', () => {
     });
 
     it('projects app context and wires default actions through the workbench runtime', async () => {
-        const { context, appState } = createTestCommandContext({ projectAppContext: true });
+        const { context, appState, userSettings } = createTestCommandContext({
+            projectAppContext: true
+        });
         createDefaultCommandContextMock.mockReturnValue(context);
 
         const services = createAppServices({
             appState,
-            userSettings: context.userSettings
+            userSettings
         });
 
         try {
@@ -74,7 +78,7 @@ describe('createAppServices', () => {
             await expect(
                 services.facade.executeCommandDetailed({ commandId: 'zoom.in' })
             ).resolves.toMatchObject({ status: 'completed' });
-            expect(getStoreValue(context.userSettings).base.zoom).toBe(1.0625);
+            expect(getStoreValue(userSettings).base.zoom).toBe(1.0625);
             expect(
                 services.runtime.menuService
                     .getVisibleItems(MenuId.CommandPalette)
@@ -86,12 +90,14 @@ describe('createAppServices', () => {
     });
 
     it('exposes thin command inspection and detailed execution facade methods', async () => {
-        const { context, appState } = createTestCommandContext({ projectAppContext: true });
+        const { context, appState, userSettings } = createTestCommandContext({
+            projectAppContext: true
+        });
         createDefaultCommandContextMock.mockReturnValue(context);
 
         const services = createAppServices({
             appState,
-            userSettings: context.userSettings
+            userSettings
         });
 
         try {
@@ -104,7 +110,7 @@ describe('createAppServices', () => {
             ).resolves.toMatchObject({
                 status: 'completed'
             });
-            expect(getStoreValue(context.userSettings).base.zoom).toBe(1.0625);
+            expect(getStoreValue(userSettings).base.zoom).toBe(1.0625);
             expect(services.facade.inspectCommand({ commandId: 'missing.command' })).toMatchObject({
                 ok: false,
                 reasonCode: 'missing_command'
@@ -127,12 +133,14 @@ describe('createAppServices', () => {
     });
 
     it('exposes runtime-only raw services for bootstrap consumers', async () => {
-        const { context, appState } = createTestCommandContext({ projectAppContext: true });
+        const { context, appState, userSettings } = createTestCommandContext({
+            projectAppContext: true
+        });
         createDefaultCommandContextMock.mockReturnValue(context);
 
         const services = createAppServices({
             appState,
-            userSettings: context.userSettings
+            userSettings
         });
 
         try {
@@ -146,7 +154,7 @@ describe('createAppServices', () => {
             expect('keybindingQuery' in services.facade).toBe(false);
             expect(services.runtime.keybindingManager.trigger('zoom.in')).toBe(true);
             await Promise.resolve();
-            expect(getStoreValue(context.userSettings).base.zoom).toBe(1.0625);
+            expect(getStoreValue(userSettings).base.zoom).toBe(1.0625);
             const focusUpdater = vi.fn();
             const disposable =
                 services.runtime.keybindingManager.setTextInputFocusUpdater(focusUpdater);
@@ -157,12 +165,14 @@ describe('createAppServices', () => {
     });
 
     it('exposes only a narrow keybinding dispatch facade for iframe bridges', async () => {
-        const { context, appState } = createTestCommandContext({ projectAppContext: true });
+        const { context, appState, userSettings } = createTestCommandContext({
+            projectAppContext: true
+        });
         createDefaultCommandContextMock.mockReturnValue(context);
 
         const services = createAppServices({
             appState,
-            userSettings: context.userSettings
+            userSettings
         });
 
         try {
@@ -181,13 +191,15 @@ describe('createAppServices', () => {
     });
 
     it('registers scoped commands, menus, keybindings, and projections through workbench contributions', async () => {
-        const { context, appState } = createTestCommandContext({ projectAppContext: true });
+        const { context, appState, userSettings } = createTestCommandContext({
+            projectAppContext: true
+        });
         const { context: scopedContext } = createTestCommandContext({ projectAppContext: true });
         createDefaultCommandContextMock.mockReturnValue(context);
         const contributionDisposed = vi.fn();
         const services = createAppServices({
             appState,
-            userSettings: context.userSettings
+            userSettings
         });
 
         try {

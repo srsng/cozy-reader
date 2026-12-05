@@ -6,7 +6,8 @@
     import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
     import { type Effects, type Theme as WindowTheme } from '@tauri-apps/api/window';
     import { mode, ModeWatcher } from 'mode-watcher';
-    import { toEffects, type AppThemeEffects } from '$lib/settings/Theme';
+    import type { AppThemeEffects } from '$lib/settings/Theme';
+    import { toEffects } from './windowEffects';
     import { APP_STATE } from '$lib/stores/appState';
 </script>
 

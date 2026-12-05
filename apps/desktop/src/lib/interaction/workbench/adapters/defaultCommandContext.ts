@@ -1,14 +1,14 @@
 import { canGoBack, goBack, goBgSettings, goHome, goSettings } from '$lib/utils/route.svelte';
 import { saveUserSettingsManually } from '$lib/stores/userSettings';
+import { setAppCommandPaletteOpen, toggleAppCommandPaletteOpen } from '$lib/stores/appState';
 import type { UserSettings } from '$lib/settings';
+import { createSettingsCommandPort } from '$lib/settings/commandPortAdapter';
 import type { AppState } from '$lib/state/app-state';
 import type { Writable } from 'svelte/store';
-import type { CommandContext } from '$lib/interaction/contributions';
+import type { AppShellCommandActions, CommandContext } from '$lib/interaction/contributions';
 import type { ContextKeyService } from '$lib/interaction/kernel/context';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { UserAttentionType, Window } from '@tauri-apps/api/window';
 import { restoreStateCurrent, saveWindowState, StateFlags } from '@tauri-apps/plugin-window-state';
-import { toEffects, type AppThemeEffects } from '$lib/settings/Theme';
 import { openMainWindowDevtools } from '$lib/apis/devtools';
 
 type CreateDefaultCommandContextOptions = {
@@ -27,6 +27,26 @@ async function saveAppWindowState() {
     return saveWindowState(StateFlags.ALL);
 }
 
+/** 基于 AppState store 装配 app-shell ephemeral UI 窄端口。 */
+function createAppShellCommandActions(appState: Writable<AppState>): AppShellCommandActions {
+    return {
+        isCommandPaletteOpen() {
+            let open = false;
+            const unsubscribe = appState.subscribe((state) => {
+                open = state.ui.commandPaletteOpen;
+            });
+            unsubscribe();
+            return open;
+        },
+        setCommandPaletteOpen(open) {
+            setAppCommandPaletteOpen(appState, open);
+        },
+        toggleCommandPaletteOpen() {
+            toggleAppCommandPaletteOpen(appState);
+        }
+    };
+}
+
 /** 创建 app scope 命令默认运行上下文。 */
 export function createDefaultCommandContext({
     appState,
@@ -34,10 +54,9 @@ export function createDefaultCommandContext({
     userSettings
 }: CreateDefaultCommandContextOptions): CommandContext {
     const appWindow = new Window('main');
-    const webviewWindow = getCurrentWebviewWindow();
 
     return {
-        appState,
+        appShell: createAppShellCommandActions(appState),
         contextKeys,
         navigation: {
             back: goBack,
@@ -46,14 +65,7 @@ export function createDefaultCommandContext({
             home: goHome,
             settings: goSettings
         },
-        theme: {
-            setEffect: async (effect: AppThemeEffects) => {
-                await webviewWindow.clearEffects();
-                if (effect === 'none') return;
-                await webviewWindow.setEffects({ effects: toEffects[effect] });
-            }
-        },
-        userSettings,
+        settings: createSettingsCommandPort({ userSettings }),
         window: {
             close: () => appWindow.close(),
             maximize: () => appWindow.toggleMaximize(),

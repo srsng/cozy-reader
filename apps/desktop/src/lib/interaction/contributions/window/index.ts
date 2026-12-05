@@ -5,7 +5,6 @@ import { ModifierKey } from '$lib/interaction/kernel/keybindings';
 import { MenuId } from '$lib/interaction/kernel/menus';
 import { defineActions, defineKnownAction, registerActionDefinitions } from '../actionManifest';
 import type { CommandContext } from '../commandContext';
-import { getStoreValue, updateSettings } from '../commandHelpers';
 import { defineInteractionContribution } from '../types';
 
 const noArgsSchema = z.tuple([]);
@@ -52,9 +51,7 @@ async function runWindowPostCommitSteps(
 
 /** 提交窗口置顶设置。 */
 function commitAlwaysOnTopSetting(context: CommandContext, value: boolean): void {
-    updateSettings(context, (settings) => {
-        settings.base.alwaysOnTop = value;
-    });
+    context.settings.setAlwaysOnTop(value);
 }
 
 declare module '$lib/interaction/kernel/commands/types' {
@@ -123,8 +120,7 @@ export const windowActionDefinitions = defineActions([
         command: {
             argsSchema: noArgsSchema,
             runDetailed: (context) => {
-                const settings = getStoreValue(context.userSettings);
-                const value = !settings.base.alwaysOnTop;
+                const value = !context.settings.getAlwaysOnTop();
                 return runWindowPostCommitSteps(
                     () => context.window.setAlwaysOnTop(value),
                     () => commitAlwaysOnTopSetting(context, value)

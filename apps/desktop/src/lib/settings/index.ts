@@ -11,4 +11,3 @@ export {
     DEFAULT_SETTINGS,
     mergeUserSettingsWithDefaults
 } from './user-settings';
-export * from '$lib/settings-registry';
