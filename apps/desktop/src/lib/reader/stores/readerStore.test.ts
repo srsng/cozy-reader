@@ -128,8 +128,9 @@ async function initBook(
     settings: ReaderSettings,
     config: BookConfig = createConfig()
 ): Promise<string> {
-    const key = `${id}-0`;
-    await readerStore.initViewState(createBook(id), key, true, settings, config);
+    const book = createBook(id);
+    const key = `${book.uuid}:0`;
+    await readerStore.initViewState(book, key, true, settings, config);
     return key;
 }
 

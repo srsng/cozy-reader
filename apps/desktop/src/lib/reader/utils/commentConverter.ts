@@ -18,7 +18,7 @@ export function commentToBookNote(comment: Comment, bookHash?: string): BookNote
 
     return {
         bookHash,
-        id: comment.externalId || String(comment.id),
+        id: comment.uuid,
         type: comment.commentType,
         cfi,
         text: comment.selectedText || undefined,
@@ -42,6 +42,7 @@ export function bookNoteToComment(note: BookNote, bookId: number): NewComment {
     };
 
     return {
+        uuid: note.id,
         bookId,
         content: note.note,
         commentType: note.type,

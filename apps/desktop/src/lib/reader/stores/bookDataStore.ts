@@ -7,6 +7,7 @@ import { writable, type Writable, get } from 'svelte/store';
 import type { Book, DatabaseResult } from '@cozy-reader/database';
 import { BookService } from '@cozy-reader/database';
 import type { BookDoc, BookConfig, BookNote, BookSearchConfig } from '../types';
+import { parseBookUuid } from '../utils/bookKey';
 
 function assertDatabaseSuccess<T>(result: DatabaseResult<T>, action: string): T {
     if (!result.success) {
@@ -72,11 +73,11 @@ class BookDataStore {
     }
 
     /**
-     * 从 bookKey 提取书籍 ID
-     * bookKey 格式：bookId-viewIndex
+     * 从 bookKey 提取书籍 uuid
+     * bookKey 格式：bookUuid:viewId
      */
     private extractBookId(key: string): string {
-        return key.split('-')[0] || '';
+        return parseBookUuid(key);
     }
 
     /**
@@ -164,8 +165,8 @@ class BookDataStore {
         }
 
         try {
-            const bookId = parseInt(id, 10);
-            if (isNaN(bookId) || bookId <= 0) {
+            const bookId = bookData.book.id;
+            if (!bookId || bookId <= 0) {
                 console.error('Invalid book ID:', id);
                 return;
             }

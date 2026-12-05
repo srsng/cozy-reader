@@ -117,6 +117,9 @@ export {
     bookNotesToComments
 } from './utils/commentConverter';
 
+// 书籍键工具
+export { makeBookKey, parseBookUuid } from './utils/bookKey';
+
 // 文本选择工具
 export {
     getPosition,

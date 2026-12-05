@@ -1,7 +1,7 @@
 <script lang="ts">
     import { slide } from 'svelte/transition';
     import { onMount } from 'svelte';
-    import { uniqueId } from '$lib/reader/utils/misc';
+    import { makeBookKey } from '$lib/reader/utils/bookKey';
     import { readerStore } from '$lib/reader/stores/readerStore';
     import { hideAppLayoutHeader } from '$lib/components/layout/appLayoutGridUtils';
     import Markdown from '$lib/components/reader/markdown/Markdown.svelte';
@@ -10,7 +10,7 @@
     const { data } = $props();
 
     // 生成 bookKey
-    const bookKey = `${data.book.id}-${uniqueId()}`;
+    const bookKey = makeBookKey(data.book.uuid);
 
     onMount(() => {
         // 将 bookKey 添加到 bookKeys 列表

@@ -16,6 +16,7 @@ import { COMMENTS_DEFAULTS } from '../../../drizzle/books/schema-defaults';
 import { commentsAllowedUpdateFields } from '../../../drizzle/books/schema';
 import { buildSearchCondition, buildTagFilterCondition, escapeLikeQuery } from '../../core/query';
 import { serializeJSON } from '../../core/serialization';
+import { v7 as uuidv7 } from 'uuid';
 
 // 基类导入
 import { BaseService } from '../BaseService';
@@ -232,6 +233,12 @@ export class CommentService extends BaseService<
             conditions.push('external_id = ?');
             params.push(options.externalId);
         }
+
+        // uuid 筛选
+        if (options?.uuid) {
+            conditions.push('uuid = ?');
+            params.push(options.uuid);
+        }
     }
 
     /**
@@ -246,6 +253,7 @@ export class CommentService extends BaseService<
 
         return {
             fields: [
+                'uuid',
                 'book_id',
                 'content',
                 'comment_type',
@@ -254,9 +262,11 @@ export class CommentService extends BaseService<
                 'color',
                 'tags',
                 'is_private',
-                'external_id'
+                'external_id',
+                'owner_id'
             ],
             values: [
+                input.uuid ?? uuidv7(),
                 input.bookId,
                 input.content,
                 input.commentType || COMMENTS_DEFAULTS.commentType,
@@ -269,7 +279,8 @@ export class CommentService extends BaseService<
                         ? 1
                         : 0
                     : COMMENTS_DEFAULTS.isPrivate,
-                input.externalId || COMMENTS_DEFAULTS.externalId
+                input.externalId || COMMENTS_DEFAULTS.externalId,
+                input.ownerId ?? COMMENTS_DEFAULTS.ownerId
             ]
         };
     }

@@ -42,6 +42,7 @@ export interface CommentQueryOptions extends BaseQueryOptions {
     tags?: string[];
     isPrivate?: boolean;
     externalId?: string;
+    uuid?: string;
     /** 排序字段 */
     sortBy?: 'createdAt' | 'updatedAt' | 'commentType';
 }

@@ -15,7 +15,7 @@
     } from '$lib/reader/utils/sel';
     import AnnotationPopup from './AnnotationPopup.svelte';
     import type { CommentType } from '@cozy-reader/database';
-    import { uniqueId } from '$lib/reader/utils/misc';
+    import { v7 as uuidv7 } from 'uuid';
 
     interface Props {
         bookKey: string;
@@ -196,7 +196,7 @@
         if (!cfi) return;
 
         const annotation = {
-            id: uniqueId(),
+            id: uuidv7(),
             type: selectedStyle as CommentType,
             cfi,
             text: selection.text,

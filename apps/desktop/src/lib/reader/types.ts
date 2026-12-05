@@ -433,12 +433,12 @@ export type BookNoteType = CommentType;
  * - BookNote.type ↔ Comment.commentType（注释类型）
  * - BookNote.cfi ↔ Comment.positionInfo.cfi（位置标识）
  * - BookNote.color ↔ Comment.color（颜色字符串）
- * - BookNote.id ↔ Comment.externalId 或 Comment.id（字符串 ID）
+ * - BookNote.id ↔ Comment.uuid（稳定身份）
  */
 export interface BookNote {
     /** 运行时缓存字段，不持久化 */
     bookHash?: string;
-    /** 字符串 ID，对应 Comment.externalId 或 Comment.id */
+    /** 稳定身份，对应 Comment.uuid */
     id: string;
     /** 注释类型，对应 Comment.commentType */
     type: BookNoteType;

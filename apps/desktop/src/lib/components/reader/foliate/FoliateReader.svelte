@@ -26,7 +26,7 @@
     import { DocumentService } from '$lib/reader/services/DocumentService';
     import { getDefaultReaderSettings } from '$lib/reader/constants';
     import { sidebarStore } from '$lib/reader/stores/sidebarStore';
-    import { uniqueId } from '$lib/reader/utils/misc';
+    import { makeBookKey } from '$lib/reader/utils/bookKey';
     import { getMaxInlineSize } from '$lib/reader/utils/config';
     import HeaderBar from '../HeaderBar.svelte';
     import FooterBar from '../FooterBar.svelte';
@@ -65,7 +65,7 @@
     let iframeKeybindingDisposers: Array<() => void> = [];
     const bridgedIframeDocs = new WeakSet<Document>();
 
-    const bookKey = providedBookKey || `${book.id}-${uniqueId()}`;
+    const bookKey = providedBookKey || makeBookKey(book.uuid);
     let viewState = $state(readerStore.getViewState(bookKey));
     let readerSettings = $state<ReaderSettings | null>(null);
     let bookDoc: BookDoc | null = $state(null);

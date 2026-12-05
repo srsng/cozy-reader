@@ -104,11 +104,11 @@ export class AnnotationService {
             const bookId = bookData.book.id;
             const newComment = bookNoteToComment(note, bookId);
 
-            // 检查是否已存在（通过 externalId）
+            // 检查是否已存在（通过 uuid）
             if (note.id) {
                 const existingResult = await CommentService.list({
                     bookId,
-                    externalId: note.id
+                    uuid: note.id
                 });
 
                 if (
@@ -125,7 +125,6 @@ export class AnnotationService {
                             positionInfo: newComment.positionInfo,
                             selectedText: newComment.selectedText,
                             color: newComment.color,
-                            externalId: newComment.externalId,
                             updatedAt: Date.now()
                         });
 
@@ -162,7 +161,7 @@ export class AnnotationService {
                     }
                 }
             } else {
-                // 没有 externalId，直接创建
+                // 没有 uuid，直接创建
                 const createResult = await CommentService.create(newComment);
                 if (createResult.success && createResult.data) {
                     // 更新运行时缓存
@@ -184,7 +183,7 @@ export class AnnotationService {
     /**
      * 更新注释
      * @param bookKey 书籍键
-     * @param noteId 笔记 ID（externalId 或 id）
+     * @param noteId 笔记 uuid
      * @param updates 更新内容
      */
     async updateAnnotation(
@@ -214,10 +213,10 @@ export class AnnotationService {
                 updatedAt: Date.now()
             };
 
-            // 查找数据库中的注释（通过 externalId）
+            // 查找数据库中的注释（通过 uuid）
             const existingResult = await CommentService.list({
                 bookId,
-                externalId: noteId
+                uuid: noteId
             });
 
             if (existingResult.success && existingResult.data && existingResult.data.length > 0) {
@@ -230,7 +229,6 @@ export class AnnotationService {
                         positionInfo: newComment.positionInfo,
                         selectedText: newComment.selectedText,
                         color: newComment.color,
-                        externalId: newComment.externalId,
                         updatedAt: Date.now()
                     });
 
@@ -260,7 +258,7 @@ export class AnnotationService {
     /**
      * 删除注释（软删除）
      * @param bookKey 书籍键
-     * @param noteId 笔记 ID（externalId 或 id）
+     * @param noteId 笔记 uuid
      */
     async deleteAnnotation(bookKey: string, noteId: string): Promise<void> {
         try {
@@ -272,10 +270,10 @@ export class AnnotationService {
 
             const bookId = bookData.book.id;
 
-            // 查找数据库中的注释（通过 externalId）
+            // 查找数据库中的注释（通过 uuid）
             const existingResult = await CommentService.list({
                 bookId,
-                externalId: noteId
+                uuid: noteId
             });
 
             if (existingResult.success && existingResult.data && existingResult.data.length > 0) {

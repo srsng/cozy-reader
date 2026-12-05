@@ -18,6 +18,7 @@ import { booksAllowedUpdateFields } from '../../../drizzle/books/schema';
 import { buildSearchCondition, buildTagFilterCondition, escapeLikeQuery } from '../../core/query';
 import { serializeJSON } from '../../core/serialization';
 import { logDatabaseWarn } from '../../core/logging';
+import { v7 as uuidv7 } from 'uuid';
 
 // 基类导入
 import { BaseService } from '../BaseService';
@@ -281,12 +282,16 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
 
         return {
             fields: [
+                'uuid',
                 'path',
                 'title',
                 'author',
                 'format',
                 'cover',
                 'storage_type',
+                'owner_id',
+                'upload_policy',
+                'content_hash',
                 'current_progress',
                 'total_characters',
                 'read_characters',
@@ -299,12 +304,16 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
                 'added_at'
             ],
             values: [
+                input.uuid ?? uuidv7(),
                 input.path,
                 input.title,
                 input.author || null,
                 input.format,
                 input.cover || null,
                 input.storageType,
+                input.ownerId ?? BOOKS_DEFAULTS.ownerId,
+                input.uploadPolicy ?? BOOKS_DEFAULTS.uploadPolicy,
+                input.contentHash ?? null,
                 serializeJSON(progress),
                 input.totalCharacters ?? BOOKS_DEFAULTS.totalCharacters,
                 input.readCharacters ?? BOOKS_DEFAULTS.readCharacters,
@@ -374,6 +383,14 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
         if (input.lastReadAt !== undefined) {
             updates.push('last_read_at = ?');
             params.push(input.lastReadAt);
+        }
+        if (input.uploadPolicy !== undefined) {
+            updates.push('upload_policy = ?');
+            params.push(input.uploadPolicy);
+        }
+        if (input.contentHash !== undefined) {
+            updates.push('content_hash = ?');
+            params.push(input.contentHash);
         }
     }
 

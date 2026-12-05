@@ -26,12 +26,13 @@ import {
     type PendingPersistenceManager,
     type PendingSaveController
 } from '$lib/utils/persistence';
+import { parseBookUuid } from '../utils/bookKey';
 
 /**
  * 视图状态接口
  */
 export interface ViewState {
-    /** 唯一键，格式：bookId-viewIndex */
+    /** 唯一键，格式：bookUuid:viewId */
     key: string;
     /** foliate-view 元素实例 */
     view: FoliateViewElement | null;
@@ -95,8 +96,8 @@ const InitialState: ReaderStoreState = {
 type BookConfigSaveSnapshot = {
     /** 数字 bookId，用于数据库 BookService.update。 */
     bookId: number;
-    /** 字符串 bookId，用于 bookDataStore 的 key 体系。 */
-    bookIdStr: string;
+    /** 书籍 uuid，用于 bookDataStore 的 key 体系。 */
+    bookUuid: string;
     /** 本次需要落盘的完整书籍配置快照。 */
     config: BookConfig;
     /** 需要同步到数据库 readerSettings 字段的差异；undefined 表示本次不改该字段。 */
@@ -137,7 +138,7 @@ class ReaderStore {
         this.bookConfigSaveController = createPendingSaveController<string, BookConfigSaveSnapshot>(
             {
                 debounceMs: this.DEBOUNCE_DELAY,
-                save: (_bookIdStr, snapshot) => this.persistBookConfigSnapshot(snapshot),
+                save: (_bookUuid, snapshot) => this.persistBookConfigSnapshot(snapshot),
                 onSaveError: (error) => {
                     console.error('Failed to save book config to database:', error);
                 }
@@ -267,10 +268,10 @@ class ReaderStore {
      * 更新本地书籍配置并排队保存最终快照。
      */
     private scheduleBookConfigSave(snapshot: BookConfigSaveSnapshot): void {
-        bookDataStore.setBookData(snapshot.bookIdStr, { config: snapshot.config });
+        bookDataStore.setBookData(snapshot.bookUuid, { config: snapshot.config });
 
         if (snapshot.readerSettingsPatch !== undefined) {
-            this.bookConfigSaveController.schedule(snapshot.bookIdStr, snapshot);
+            this.bookConfigSaveController.schedule(snapshot.bookUuid, snapshot);
         }
     }
 
@@ -293,6 +294,7 @@ class ReaderStore {
      */
     private saveSettingsToDatabase(
         bookId: number,
+        bookUuid: string,
         readerSettings: ReaderSettings,
         bookConfig: BookConfig,
         globalReaderSettings?: ReaderSettings
@@ -300,7 +302,6 @@ class ReaderStore {
         // 如果没有提供全局设置，使用默认设置
         const finalGlobalReaderSettings =
             globalReaderSettings || getDefaultReaderSettings(false, false);
-        const bookIdStr = String(bookId);
 
         // 计算差异：只保存与全局设置不同的字段
         const bookSpecific: Partial<ReaderSettings> = {};
@@ -319,7 +320,7 @@ class ReaderStore {
 
         this.scheduleBookConfigSave({
             bookId,
-            bookIdStr,
+            bookUuid,
             config: updatedConfig,
             readerSettingsPatch: readerSettingsPatch ?? {}
         });
@@ -370,9 +371,9 @@ class ReaderStore {
     /**
      * 根据书籍 ID 获取所有视图
      */
-    getViewsById(bookId: string): FoliateViewElement[] {
+    getViewsById(bookUuid: string): FoliateViewElement[] {
         return Object.values(get(this.store).viewStates)
-            .filter((vs) => vs.key.startsWith(`${bookId}-`))
+            .filter((vs) => parseBookUuid(vs.key) === bookUuid)
             .map((vs) => vs.view)
             .filter((v): v is FoliateViewElement => v !== null);
     }
@@ -487,34 +488,33 @@ class ReaderStore {
 
             // 如果是主视图且需要保存，保存到数据库
             if (saveToDatabase && viewState.isPrimary) {
-                const bookIdStr = String(parseInt(key.split('-')[0] || '0', 10));
-                const bookData = bookDataStore.getBookData(bookIdStr);
+                const bookUuid = parseBookUuid(key);
+                const bookData = bookDataStore.getBookData(bookUuid);
                 const bookConfig = bookData?.config;
+                const bookId = bookData?.book?.id;
 
-                if (bookConfig && bookIdStr && bookIdStr !== '0') {
-                    const bookId = parseInt(bookIdStr, 10);
-                    if (bookId > 0) {
-                        // 获取全局设置（如果可用）
-                        let globalReaderSettings: ReaderSettings | undefined;
-                        try {
-                            // 尝试从注入的 store 获取（如果可用）
-                            const store = inject(READER_SETTINGS);
-                            if (store) {
-                                const unsubscribe = store.subscribe((value) => {
-                                    globalReaderSettings = value;
-                                });
-                                unsubscribe();
-                            }
-                        } catch {
-                            // 如果注入失败，使用默认设置
+                if (bookConfig && bookId && bookId > 0) {
+                    // 获取全局设置（如果可用）
+                    let globalReaderSettings: ReaderSettings | undefined;
+                    try {
+                        // 尝试从注入的 store 获取（如果可用）
+                        const store = inject(READER_SETTINGS);
+                        if (store) {
+                            const unsubscribe = store.subscribe((value) => {
+                                globalReaderSettings = value;
+                            });
+                            unsubscribe();
                         }
-                        this.saveSettingsToDatabase(
-                            bookId,
-                            readerSettings,
-                            bookConfig,
-                            globalReaderSettings
-                        );
+                    } catch {
+                        // 如果注入失败，使用默认设置
                     }
+                    this.saveSettingsToDatabase(
+                        bookId,
+                        bookUuid,
+                        readerSettings,
+                        bookConfig,
+                        globalReaderSettings
+                    );
                 }
             }
 
@@ -549,14 +549,12 @@ class ReaderStore {
         const viewState = this.getViewState(bookKey);
         if (!viewState || !viewState.isPrimary) return;
 
-        const bookIdStr = String(parseInt(bookKey.split('-')[0] || '0', 10));
-        const bookData = bookDataStore.getBookData(bookIdStr);
+        const bookUuid = parseBookUuid(bookKey);
+        const bookData = bookDataStore.getBookData(bookUuid);
         const bookConfig = bookData?.config;
+        const bookId = bookData?.book?.id;
 
-        if (!bookConfig || bookIdStr === '0') return;
-
-        const bookId = parseInt(bookIdStr, 10);
-        if (bookId <= 0) return;
+        if (!bookConfig || !bookId || bookId <= 0) return;
 
         // 如果提供了全局设置，检查值是否与全局设置相同
         if (globalReaderSettings) {
@@ -579,7 +577,7 @@ class ReaderStore {
 
                 this.scheduleBookConfigSave({
                     bookId,
-                    bookIdStr,
+                    bookUuid,
                     config: updatedConfig,
                     readerSettingsPatch: updatedBookSettings || {}
                 });
@@ -606,7 +604,7 @@ class ReaderStore {
 
         this.scheduleBookConfigSave({
             bookId,
-            bookIdStr,
+            bookUuid,
             config: updatedConfig,
             readerSettingsPatch: updatedConfig.readerSettings || {}
         });
@@ -659,10 +657,10 @@ class ReaderStore {
 
             // 只在 isPrimary 时更新 bookData.config（参考 readest 架构）
             if (viewState.isPrimary) {
-                const bookId = parseInt(key.split('-')[0] || '0', 10);
-                const bookIdStr = String(bookId);
-                if (bookId > 0) {
-                    const bookData = bookDataStore.getBookData(bookIdStr);
+                const bookUuid = parseBookUuid(key);
+                const bookData = bookDataStore.getBookData(bookUuid);
+                const bookId = bookData?.book?.id;
+                if (bookId && bookId > 0) {
                     if (bookData) {
                         // 检查位置或进度是否真正变化，避免不必要的更新
                         const currentLocation = bookData.config?.location;
@@ -689,7 +687,7 @@ class ReaderStore {
                             };
                             this.scheduleBookConfigSave({
                                 bookId,
-                                bookIdStr,
+                                bookUuid,
                                 config: updatedConfig
                             });
                         }
@@ -755,17 +753,17 @@ class ReaderStore {
         while (retryCount <= maxRetries) {
             try {
                 // 初始化 BookData（如果不存在）
-                const bookIdStr = String(book.id);
-                let bookData = bookDataStore.getBookData(bookIdStr);
+                const bookUuid = book.uuid;
+                let bookData = bookDataStore.getBookData(bookUuid);
                 if (!bookData) {
-                    bookDataStore.setBookData(bookIdStr, {
-                        id: bookIdStr,
+                    bookDataStore.setBookData(bookUuid, {
+                        id: bookUuid,
                         book,
                         file: null,
                         config: null,
                         bookDoc: null
                     });
-                    bookData = bookDataStore.getBookData(bookIdStr)!;
+                    bookData = bookDataStore.getBookData(bookUuid)!;
                 }
 
                 // 如果没有提供 bookConfig，尝试从 BookDataStore 或数据库加载
@@ -803,7 +801,7 @@ class ReaderStore {
                                 };
                             }
                             // 保存到 BookDataStore
-                            bookDataStore.setBookData(bookIdStr, { config: finalBookConfig });
+                            bookDataStore.setBookData(bookUuid, { config: finalBookConfig });
                         }
                     } catch (configError) {
                         console.warn('Failed to load book config from database:', configError);
@@ -816,7 +814,7 @@ class ReaderStore {
                 const bookDoc = await documentService.loadBookContent(book);
 
                 // 更新 BookDataStore
-                bookDataStore.setBookData(bookIdStr, {
+                bookDataStore.setBookData(bookUuid, {
                     bookDoc,
                     config: finalBookConfig || {
                         updatedAt: Date.now()
