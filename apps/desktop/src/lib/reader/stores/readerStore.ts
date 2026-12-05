@@ -216,7 +216,7 @@ class ReaderStore {
         const percentage = pageinfo.total > 0 ? (pageinfo.current / pageinfo.total) * 100 : 0;
 
         return {
-            locator: epubCfiLocator(location),
+            locator: progress.locator ?? epubCfiLocator(location),
             sectionHref,
             sectionLabel,
             sectionId,
@@ -638,7 +638,8 @@ class ReaderStore {
         section: PageInfo,
         pageinfo: PageInfo,
         timeinfo: TimeInfo,
-        range?: Range
+        range?: Range,
+        locator?: import('@cozy-reader/database').Locator
     ): void {
         this.store.update((state) => {
             const viewState = state.viewStates[key];
@@ -646,6 +647,7 @@ class ReaderStore {
 
             const progress: BookProgress = {
                 location,
+                locator,
                 sectionId: tocItem?.id ?? 0,
                 sectionHref: tocItem?.href ?? '',
                 sectionLabel: tocItem?.label ?? '',
@@ -682,6 +684,7 @@ class ReaderStore {
                             const updatedConfig: BookConfig = {
                                 ...(bookData.config || { updatedAt: Date.now() }),
                                 location: location,
+                                locator,
                                 progress: newProgress,
                                 updatedAt: Date.now()
                             };
@@ -789,9 +792,10 @@ class ReaderStore {
                             const bookReaderSettings = bookResult.data.readerSettings as
                                 | Partial<ReaderSettings>
                                 | undefined;
-                            if (bookReaderSettings || location || progress) {
+                            if (bookReaderSettings || location || progress || locator) {
                                 finalBookConfig = {
                                     location: location,
+                                    locator: locator ?? undefined,
                                     progress: progress,
                                     readerSettings: bookReaderSettings,
                                     updatedAt: bookResult.data.updatedAt * 1000 // 转换为毫秒

@@ -28,7 +28,7 @@
     {#if data.isText}
         <!-- 文本格式（txt/md/markdown/html）使用 Markdown 组件 -->
         <div class="mx-auto max-w-3xl p-8">
-            <Markdown filePath={data.filePath} content={data.content} />
+            <Markdown filePath={data.filePath} content={data.content} {bookKey} />
         </div>
     {:else}
         <!-- epub/pdf/mobi等使用 FoliateReader -->

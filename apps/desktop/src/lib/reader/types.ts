@@ -544,6 +544,8 @@ export interface BookConfig {
     progress?: [number, number];
     /** 当前位置的 CFI（Canonical Fragment Identifier，可选） */
     location?: string;
+    /** 格式无关位置坐标（text-offset 等非 epub 格式） */
+    locator?: import('@cozy-reader/database').Locator;
     /** 当前位置的 XPointer（可选） */
     xpointer?: string;
     /** 书籍笔记列表（可选） */
@@ -567,6 +569,8 @@ export interface BookConfig {
 export interface BookProgress {
     /** CFI 位置标识字符串（Canonical Fragment Identifier，用于精确定位） */
     location: string;
+    /** 格式无关位置坐标（非 epub 格式用；epub 由 location 派生） */
+    locator?: import('@cozy-reader/database').Locator;
     /** 当前章节索引（从 0 开始） */
     sectionId: number;
     /** 当前章节的链接地址（href） */

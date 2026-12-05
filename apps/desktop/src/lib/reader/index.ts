@@ -134,6 +134,12 @@ export {
     QUOTE_CONTEXT_LENGTH
 } from './utils/locator';
 export { reanchorByQuote, type ReanchorResult } from './utils/reanchor';
+export {
+    textOffsetOf,
+    rangeAtTextOffset,
+    textProgressLocator,
+    textOffsetFromLocator
+} from './utils/textProgress';
 
 // 文本选择工具
 export {
