@@ -41,7 +41,7 @@
 
     const handleDeleteNote = async () => {
         try {
-            await annotationService.deleteAnnotation(bookKey, item.cfi);
+            await annotationService.deleteAnnotation(bookKey, item.id);
             await notebookStore.loadNotesFromDatabase(bookKey);
         } catch (error) {
             console.error('Failed to delete note:', error);

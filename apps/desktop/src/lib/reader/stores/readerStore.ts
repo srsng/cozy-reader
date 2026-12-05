@@ -27,6 +27,7 @@ import {
     type PendingSaveController
 } from '$lib/utils/persistence';
 import { parseBookUuid } from '../utils/bookKey';
+import { epubCfiLocator, locatorFromProgress, cfiOf } from '../utils/locator';
 
 /**
  * 视图状态接口
@@ -208,20 +209,19 @@ class ReaderStore {
     }
 
     /**
-     * 将 BookProgress 转换为 ReadingProgress
+     * 将 BookProgress 转换为 ReadingProgress（locator 为真相，其余派生展示）
      */
     private convertToReadingProgress(progress: BookProgress): ReadingProgress {
         const { pageinfo, location, sectionHref, sectionLabel, sectionId } = progress;
         const percentage = pageinfo.total > 0 ? (pageinfo.current / pageinfo.total) * 100 : 0;
 
         return {
-            location,
+            locator: epubCfiLocator(location),
             sectionHref,
             sectionLabel,
             sectionId,
             currentPage: pageinfo.current,
             totalPages: pageinfo.total,
-            nextPage: pageinfo.next,
             percentage,
             section: {
                 current: progress.section.current,
@@ -775,8 +775,9 @@ class ReaderStore {
                             const currentProgress = bookResult.data.currentProgress as
                                 | ReadingProgress
                                 | undefined;
-                            // 优先使用 location，如果没有则使用 progress
-                            const location = currentProgress?.location as string | undefined;
+                            // locator 为真相；旧形状 bare cfi/location 读取兼容
+                            const locator = locatorFromProgress(currentProgress);
+                            const location = cfiOf(locator) ?? undefined;
                             const progress =
                                 currentProgress?.currentPage && currentProgress?.totalPages
                                     ? ([
@@ -785,7 +786,7 @@ class ReaderStore {
                                       ] as [number, number])
                                     : undefined;
 
-                            const bookReaderSettings = (bookResult.data as any).readerSettings as
+                            const bookReaderSettings = bookResult.data.readerSettings as
                                 | Partial<ReaderSettings>
                                 | undefined;
                             if (bookReaderSettings || location || progress) {

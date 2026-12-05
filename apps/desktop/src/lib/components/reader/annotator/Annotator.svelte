@@ -10,9 +10,11 @@
     import {
         getPosition,
         getPopupPosition,
+        getQuoteContext,
         type TextSelection,
         type Position
     } from '$lib/reader/utils/sel';
+    import { makeTextQuote, epubCfiLocator } from '$lib/reader/utils/locator';
     import AnnotationPopup from './AnnotationPopup.svelte';
     import type { CommentType } from '@cozy-reader/database';
     import { v7 as uuidv7 } from 'uuid';
@@ -195,10 +197,14 @@
         const cfi = view.getCFI(selection.index, selection.range);
         if (!cfi) return;
 
+        const { before, after } = getQuoteContext(selection.range);
+        const quote = makeTextQuote(selection.text, before, after);
         const annotation = {
             id: uuidv7(),
             type: selectedStyle as CommentType,
             cfi,
+            locator: epubCfiLocator(cfi, quote),
+            quote,
             text: selection.text,
             note: '',
             color: selectedColor,
@@ -212,7 +218,7 @@
             } else {
                 await annotationService.saveAnnotation(bookKey, annotation);
             }
-            await view.addAnnotation(annotation);
+            await view.addAnnotation({ ...annotation, value: cfi });
             if (selection) {
                 selection = { ...selection, annotated: true };
             }
@@ -227,8 +233,10 @@
         if (!cfi) return;
 
         try {
-            await annotationService.deleteAnnotation(bookKey, cfi);
-            await view.deleteAnnotation({ cfi } as any);
+            const existing = annotationService.getAnnotationsByCFI(bookKey, cfi);
+            const noteId = existing[0]?.id ?? cfi;
+            await annotationService.deleteAnnotation(bookKey, noteId);
+            await view.deleteAnnotation({ value: cfi } as any);
             handleDismissPopupAndSelection();
         } catch (err) {
             console.error('Failed to delete annotation:', err);

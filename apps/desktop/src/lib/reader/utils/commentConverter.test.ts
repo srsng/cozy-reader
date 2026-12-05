@@ -61,3 +61,69 @@ describe('commentConverter 身份映射', () => {
         expect(back.uuid).toBe(original.uuid);
     });
 });
+
+describe('commentConverter 位置映射', () => {
+    it('旧形状 bare cfi 读取升级为 locator', () => {
+        const note = commentToBookNote(createComment());
+        expect(note.cfi).toBe('epubcfi(/6/4!/4/2)');
+        expect(note.locator).toEqual({ kind: 'epub-cfi', cfi: 'epubcfi(/6/4!/4/2)' });
+    });
+
+    it('新形状 locator+quote 完整保留', () => {
+        const quote = { exact: 'selected', prefix: 'before', suffix: 'after' };
+        const note = commentToBookNote(
+            createComment({
+                positionInfo: { locator: { kind: 'epub-cfi', cfi: 'epubcfi(/6/4)', quote } }
+            })
+        );
+        expect(note.locator).toEqual({ kind: 'epub-cfi', cfi: 'epubcfi(/6/4)', quote });
+        expect(note.quote).toEqual(quote);
+        expect(note.cfi).toBe('epubcfi(/6/4)');
+    });
+
+    it('bookNoteToComment 写入 locator（含 quote）', () => {
+        const quote = { exact: 'selected', prefix: 'b', suffix: 'a' };
+        const note: BookNote = {
+            id: 'c-1',
+            type: 'highlight',
+            cfi: 'epubcfi(/6/4)',
+            locator: { kind: 'epub-cfi', cfi: 'epubcfi(/6/4)', quote },
+            quote,
+            text: 'selected',
+            note: '',
+            createdAt: 1,
+            updatedAt: 2
+        };
+        const comment = bookNoteToComment(note, 7);
+        expect(comment.positionInfo).toEqual({
+            locator: { kind: 'epub-cfi', cfi: 'epubcfi(/6/4)', quote }
+        });
+    });
+
+    it('仅有 cfi+quote 时构造 locator', () => {
+        const note: BookNote = {
+            id: 'c-1',
+            type: 'highlight',
+            cfi: 'epubcfi(/6/4)',
+            quote: { exact: 'selected' },
+            text: 'selected',
+            note: '',
+            createdAt: 1,
+            updatedAt: 2
+        };
+        const comment = bookNoteToComment(note, 7);
+        expect(comment.positionInfo).toEqual({
+            locator: { kind: 'epub-cfi', cfi: 'epubcfi(/6/4)', quote: { exact: 'selected' } }
+        });
+    });
+
+    it('往返转换保持 locator 不变', () => {
+        const quote = { exact: 'selected', prefix: 'b', suffix: 'a' };
+        const original = createComment({
+            positionInfo: { locator: { kind: 'epub-cfi', cfi: 'epubcfi(/6/4)', quote } }
+        });
+        const note = commentToBookNote(original);
+        const back = bookNoteToComment(note, original.bookId);
+        expect(back.positionInfo).toEqual(original.positionInfo);
+    });
+});

@@ -193,7 +193,7 @@ describe('readerStore pending persistence sources', () => {
         expect(progressCalls[0][1]).toEqual(
             expect.objectContaining({
                 currentProgress: expect.objectContaining({
-                    location: 'latest-location',
+                    locator: { kind: 'epub-cfi', cfi: 'latest-location' },
                     currentPage: 2,
                     totalPages: 10
                 }),

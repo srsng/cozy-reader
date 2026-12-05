@@ -7,6 +7,8 @@ import type { FoliateViewElement, BookNote } from '../types';
 import { bookDataStore } from '../stores/bookDataStore';
 import { CommentService } from '@cozy-reader/database';
 import { commentToBookNote, bookNoteToComment } from '../utils/commentConverter';
+import { reanchorByQuote } from '../utils/reanchor';
+import { cfiOf } from '../utils/locator';
 
 /**
  * 注释服务类
@@ -320,6 +322,102 @@ export class AnnotationService {
     getAnnotationsByType(bookKey: string, type: BookNote['type']): BookNote[] {
         const annotations = this.getAnnotations(bookKey);
         return annotations.filter((item) => item.type === type && !item.deletedAt);
+    }
+
+    /**
+     * 渲染批注到 view，并对 CFI 失效的批注按 quote 重锚定。
+     * 三级 fallback：CFI 精确命中 → quote.exact 搜索 → prefix/suffix 模糊 → orphaned。
+     * 重锚定成功的新 CFI 回写数据库；失败标记 orphaned 而非静默丢弃。
+     */
+    async renderAnnotations(bookKey: string, view: FoliateViewElement): Promise<void> {
+        const notes = this.getAnnotations(bookKey).filter((n) => !n.deletedAt);
+        const bookData = bookDataStore.getBookData(bookKey);
+        const bookId = bookData?.book?.id;
+        const updated: BookNote[] = [];
+
+        for (const note of notes) {
+            let cfi = cfiOf(note.locator) ?? note.cfi;
+            let resolved = cfi ? this.tryResolve(view, cfi) : null;
+
+            if (!resolved && note.quote) {
+                const doc = this.docForCfi(view, cfi);
+                if (doc) {
+                    const result = reanchorByQuote(doc, note.quote);
+                    if (result.status !== 'orphaned') {
+                        const index = this.indexForDoc(view, doc);
+                        if (index !== null) {
+                            const newCfi = view.getCFI(index, result.range);
+                            if (newCfi) {
+                                cfi = newCfi;
+                                resolved = this.tryResolve(view, newCfi);
+                                const reanchored: BookNote = {
+                                    ...note,
+                                    cfi: newCfi,
+                                    locator: { kind: 'epub-cfi', cfi: newCfi, quote: note.quote },
+                                    orphaned: false
+                                };
+                                updated.push(reanchored);
+                                if (bookId) {
+                                    await this.persistReanchor(bookId, reanchored);
+                                }
+                                Object.assign(note, reanchored);
+                            }
+                        }
+                    } else {
+                        note.orphaned = true;
+                    }
+                }
+            }
+
+            if (resolved && cfi) {
+                try {
+                    await view.addAnnotation({ ...note, value: cfi });
+                } catch (error) {
+                    console.error('Failed to render annotation:', note.id, error);
+                }
+            }
+        }
+
+        if (updated.length > 0) {
+            bookDataStore.updateBooknotes(bookKey, this.getAnnotations(bookKey));
+        }
+    }
+
+    private tryResolve(
+        view: FoliateViewElement,
+        cfi: string
+    ): { index: number; anchor: (doc: Document) => Range | Node } | null {
+        try {
+            return view.resolveCFI(cfi) ?? null;
+        } catch {
+            return null;
+        }
+    }
+
+    private docForCfi(view: FoliateViewElement, cfi: string | null): Document | null {
+        if (!cfi) return view.getContents()[0]?.doc ?? null;
+        const resolved = this.tryResolve(view, cfi);
+        if (!resolved) return view.getContents()[0]?.doc ?? null;
+        return view.getContents().find((c) => c.index === resolved.index)?.doc ?? null;
+    }
+
+    private indexForDoc(view: FoliateViewElement, doc: Document): number | null {
+        const content = view.getContents().find((c) => c.doc === doc);
+        return content?.index ?? null;
+    }
+
+    private async persistReanchor(bookId: number, note: BookNote): Promise<void> {
+        try {
+            const result = await CommentService.list({ bookId, uuid: note.id });
+            if (result.success && result.data && result.data.length > 0) {
+                const comment = result.data[0];
+                await CommentService.update(comment.id, {
+                    positionInfo: { locator: note.locator }
+                });
+            }
+        } catch (error) {
+            console.error('Failed to persist reanchored annotation:', note.id, error);
+        }
     }
 }
 

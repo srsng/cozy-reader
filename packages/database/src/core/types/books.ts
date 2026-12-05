@@ -6,10 +6,20 @@ import type {
     CommentType,
     StorageType,
     ReadingProgress,
-    PositionInfo
+    PositionInfo,
+    Locator,
+    TextQuote
 } from '../../../drizzle/books/schema';
 
-export type { BookStatus, CommentType, StorageType, ReadingProgress, PositionInfo };
+export type {
+    BookStatus,
+    CommentType,
+    StorageType,
+    ReadingProgress,
+    PositionInfo,
+    Locator,
+    TextQuote
+};
 
 // Books 数据库类型
 export type Book = InferSelectModel<typeof books>;

@@ -28,6 +28,7 @@
         "embla-carousel-svelte": "catalog:shadcn-ui",
         "foliate-js": "workspace:*",
         "formsnap": "catalog:shadcn-ui",
+        "happy-dom": "^21.0.4",
         "layerchart": "catalog:shadcn-ui",
         "mdsvex": "catalog:",
         "mode-watcher": "catalog:shadcn-ui",

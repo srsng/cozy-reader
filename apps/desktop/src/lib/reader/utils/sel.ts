@@ -209,3 +209,26 @@ export const getTextFromRange = (range: Range, rejectTags: string[] = []): strin
 
     return text;
 };
+
+/**
+ * 采集选区前后各 ~32 字符上下文，用于批注重锚定（TextQuote.prefix/suffix）。
+ */
+export const getQuoteContext = (
+    range: Range,
+    contextLength: number = 32
+): { before: string; after: string } => {
+    const doc = range.startContainer.ownerDocument;
+    if (!doc?.body) return { before: '', after: '' };
+
+    const beforeRange = doc.createRange();
+    beforeRange.selectNodeContents(doc.body);
+    beforeRange.setEnd(range.startContainer, range.startOffset);
+    const before = getTextFromRange(beforeRange).slice(-contextLength);
+
+    const afterRange = doc.createRange();
+    afterRange.selectNodeContents(doc.body);
+    afterRange.setStart(range.endContainer, range.endOffset);
+    const after = getTextFromRange(afterRange).slice(0, contextLength);
+
+    return { before, after };
+};

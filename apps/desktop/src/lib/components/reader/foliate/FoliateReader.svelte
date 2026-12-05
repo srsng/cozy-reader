@@ -24,6 +24,7 @@
     import { mountAdditionalFonts, isCJKLang } from '$lib/reader/services/FontService';
     import { getDirection } from '$lib/reader/document';
     import { DocumentService } from '$lib/reader/services/DocumentService';
+    import { annotationService } from '$lib/reader/services/AnnotationService';
     import { getDefaultReaderSettings } from '$lib/reader/constants';
     import { sidebarStore } from '$lib/reader/stores/sidebarStore';
     import { makeBookKey } from '$lib/reader/utils/bookKey';
@@ -375,6 +376,11 @@
             if (viewElement) {
                 removeInternalMargins(viewElement);
             }
+
+            // 渲染批注（含 CFI 失效后的 quote 重锚定）
+            if (viewElement) {
+                void annotationService.renderAnnotations(bookKey, viewElement);
+            }
         }
     };
 
@@ -483,6 +489,9 @@
 
             await view.open(doc);
             readerStore.setView(bookKey, view);
+
+            // 加载批注（renderAnnotations 在 doc load 时消费缓存）
+            await annotationService.loadAnnotationsFromDatabase(bookKey);
 
             // open 后再次检查，确保 view 在容器中
             if (viewContainerRef && !viewContainerRef.contains(view)) {

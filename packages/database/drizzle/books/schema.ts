@@ -192,31 +192,75 @@ export const comments = sqliteTable(
 );
 
 /**
- * 阅读进度数据结构
- * 支持多种位置格式：EPUB CFI、XPointer、页码、锚点等
+ * W3C Web Annotation 风格文本选择器，用于 CFI 失效后的重锚定。
+ */
+export interface TextQuote {
+    exact: string;
+    prefix?: string;
+    suffix?: string;
+}
+
+/**
+ * 格式无关位置坐标，落盘与同步的唯一位置货币。
+ * percentage/page 等是派生展示值，不是真相。
+ */
+export type Locator =
+    | { kind: 'epub-cfi'; cfi: string; quote?: TextQuote }
+    | { kind: 'pdf-page'; page: number; rect?: [number, number, number, number] }
+    | { kind: 'text-offset'; chapter: string; offset: number; quote?: TextQuote }
+    | { kind: 'comic-page'; page: number }
+    | { kind: 'media-time'; chapter: string; seconds: number };
+
+/**
+ * 阅读进度落盘结构：locator 为真相，其余为派生展示值。
+ * 旧字段保留一个迁移期做读取兼容，写入一律新形状。
  */
 export interface ReadingProgress {
-    /** 当前章节 */
-    chapter?: number;
-    /** 当前页码 */
-    page?: number;
-    /** 当前位置百分比 */
+    locator?: Locator;
+    /** 派生展示：章节标签 */
+    sectionLabel?: string;
+    /** 派生展示：章节 href */
+    sectionHref?: string;
+    /** 派生展示：章节索引 */
+    sectionId?: number;
+    /** 派生展示：当前页 */
+    currentPage?: number;
+    /** 派生展示：总页数 */
+    totalPages?: number;
+    /** 派生展示：百分比 */
     percentage?: number;
-    /** 当前滚动位置 */
-    scroll_position?: number;
-    /** EPUB CFI 格式位置标识 */
+    /** 派生展示：章节进度 */
+    section?: { current: number; next?: number; total: number };
+    /** 派生展示：剩余时间（分钟） */
+    timeinfo?: { section: number; total: number };
+    /** @deprecated 旧形状，读取兼容用 */
+    location?: string;
+    /** @deprecated 旧形状，读取兼容用 */
     cfi?: string;
-    /** XPointer 格式位置标识 */
-    xpointer?: string;
-    /** 资源引用（href） */
+    /** @deprecated 旧形状，读取兼容用 */
+    chapter?: number;
+    /** @deprecated 旧形状，读取兼容用 */
+    page?: number;
+    /** @deprecated 旧形状，读取兼容用 */
     href?: string;
-    /** 锚点标识 */
+    /** @deprecated 旧形状，读取兼容用 */
     anchor?: string;
-    /** 其他自定义字段 */
+    /** @deprecated 旧形状，读取兼容用 */
+    xpointer?: string;
+    /** @deprecated 旧形状，读取兼容用 */
+    scroll_position?: number;
     [key: string]: unknown;
 }
 
-export type PositionInfo = ReadingProgress;
+/**
+ * 批注锚点：一个"点"，与阅读进度（"当前位置"）语义分离。
+ */
+export interface PositionInfo {
+    locator?: Locator;
+    /** @deprecated 旧形状 bare CFI，读取兼容用 */
+    cfi?: string;
+    [key: string]: unknown;
+}
 
 /**
  * 允许更新的字段列表

@@ -14,7 +14,9 @@
     import NoteEditor from './NoteEditor.svelte';
     import BooknoteItem from './BooknoteItem.svelte';
     import type { BookNote } from '$lib/reader/types';
-    import type { TextSelection } from '$lib/reader/utils/sel';
+    import { getQuoteContext, type TextSelection } from '$lib/reader/utils/sel';
+    import { makeTextQuote, epubCfiLocator } from '$lib/reader/utils/locator';
+    import { v7 as uuidv7 } from 'uuid';
 
     interface Props {
         bookKey: string;
@@ -112,10 +114,14 @@
             if (!bookId) return;
 
             // 创建注释
+            const { before, after } = getQuoteContext(selection.range);
+            const quote = makeTextQuote(selection.text, before, after);
             const bookNote: BookNote = {
-                id: `${Date.now()}-${Math.random()}`,
+                id: uuidv7(),
                 type: 'note',
                 cfi,
+                locator: epubCfiLocator(cfi, quote),
+                quote,
                 text: selection.text,
                 note: note,
                 createdAt: Date.now(),

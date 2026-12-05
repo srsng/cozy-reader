@@ -431,7 +431,8 @@ export type BookNoteType = CommentType;
  * - BookNote.note ↔ Comment.content（注释内容）
  * - BookNote.text ↔ Comment.selectedText（选中的文本）
  * - BookNote.type ↔ Comment.commentType（注释类型）
- * - BookNote.cfi ↔ Comment.positionInfo.cfi（位置标识）
+ * - BookNote.locator ↔ Comment.positionInfo.locator（位置坐标）
+ * - BookNote.cfi ↔ locator 的 epub-cfi 快捷字段（供 foliate 渲染）
  * - BookNote.color ↔ Comment.color（颜色字符串）
  * - BookNote.id ↔ Comment.uuid（稳定身份）
  */
@@ -442,10 +443,16 @@ export interface BookNote {
     id: string;
     /** 注释类型，对应 Comment.commentType */
     type: BookNoteType;
-    /** CFI 位置标识，对应 Comment.positionInfo.cfi */
+    /** 位置坐标，对应 Comment.positionInfo.locator */
+    locator?: import('@cozy-reader/database').Locator;
+    /** CFI 快捷字段（epub-cfi locator 的 cfi），供 foliate 渲染/导航 */
     cfi: string;
     /** 选中的文本，对应 Comment.selectedText */
     text?: string;
+    /** 重锚定上下文（quote.exact/prefix/suffix） */
+    quote?: import('@cozy-reader/database').TextQuote;
+    /** 重锚定失败标记 */
+    orphaned?: boolean;
     /** 颜色字符串，对应 Comment.color */
     color?: string;
     /** 注释内容，对应 Comment.content */

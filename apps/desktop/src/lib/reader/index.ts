@@ -120,6 +120,21 @@ export {
 // 书籍键工具
 export { makeBookKey, parseBookUuid } from './utils/bookKey';
 
+// 位置坐标工具
+export {
+    makeTextQuote,
+    epubCfiLocator,
+    textOffsetLocator,
+    pdfPageLocator,
+    comicPageLocator,
+    locatorFromProgress,
+    locatorFromPosition,
+    cfiOf,
+    quoteOf,
+    QUOTE_CONTEXT_LENGTH
+} from './utils/locator';
+export { reanchorByQuote, type ReanchorResult } from './utils/reanchor';
+
 // 文本选择工具
 export {
     getPosition,

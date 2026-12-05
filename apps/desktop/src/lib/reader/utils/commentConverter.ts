@@ -5,6 +5,7 @@
 
 import type { Comment, NewComment, PositionInfo } from '@cozy-reader/database';
 import type { BookNote } from '../types';
+import { locatorFromPosition, cfiOf, quoteOf, epubCfiLocator } from './locator';
 
 /**
  * 将数据库 Comment 转换为 BookNote（foliate-js 格式）
@@ -14,9 +15,11 @@ import type { BookNote } from '../types';
  */
 export function commentToBookNote(comment: Comment, bookHash?: string): BookNote {
     const positionInfo = (comment.positionInfo as PositionInfo | null) || {};
-    const cfi = positionInfo.cfi || '';
+    const locator = locatorFromPosition(positionInfo);
+    const cfi = cfiOf(locator) ?? '';
+    const quote = quoteOf(locator);
 
-    return {
+    const note: BookNote = {
         bookHash,
         id: comment.uuid,
         type: comment.commentType,
@@ -28,6 +31,9 @@ export function commentToBookNote(comment: Comment, bookHash?: string): BookNote
         updatedAt: comment.updatedAt,
         deletedAt: comment.deletedAt || undefined
     };
+    if (locator) note.locator = locator;
+    if (quote) note.quote = quote;
+    return note;
 }
 
 /**
@@ -37,9 +43,8 @@ export function commentToBookNote(comment: Comment, bookHash?: string): BookNote
  * @returns NewComment 对象
  */
 export function bookNoteToComment(note: BookNote, bookId: number): NewComment {
-    const positionInfo: PositionInfo = {
-        cfi: note.cfi
-    };
+    const locator = note.locator ?? (note.cfi ? epubCfiLocator(note.cfi, note.quote) : undefined);
+    const positionInfo: PositionInfo = locator ? { locator } : { cfi: note.cfi };
 
     return {
         uuid: note.id,
