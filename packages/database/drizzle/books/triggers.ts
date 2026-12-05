@@ -22,6 +22,8 @@ export const booksUpdatedAtTrigger = updatedAtTrigger('books', [
     'format',
     'cover',
     'storage_type',
+    'upload_policy',
+    'content_hash',
     'current_progress',
     'total_characters',
     'read_characters',

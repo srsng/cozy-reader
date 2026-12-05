@@ -27,6 +27,7 @@
         "@tauri-apps/plugin-sql": "catalog:tauri",
         "drizzle-kit": "^0.31.7",
         "drizzle-orm": "^0.44.7",
+        "uuid": "^14.0.3",
         "zod": "catalog:"
     }
 }

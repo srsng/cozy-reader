@@ -1,10 +1,12 @@
 import { sqliteTable, integer, text, real, index, check } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+import { v7 as uuidv7 } from 'uuid';
 import { generateAllowedUpdateFields } from '../schema-utils';
 
 export type BookStatus = 'not_started' | 'reading' | 'completed' | 'paused'; // 注意与status_check同步修改
 export type CommentType = 'note' | 'highlight' | 'underline' | 'strike' | 'bookmark' | 'review'; // 注意与comment_type_check同步修改
 export type StorageType = 'filesystem' | 'localstorage' | 'cloud' | 'database'; // 注意与storage_type_check同步修改
+export type UploadPolicy = 'local' | 'cloud';
 
 // 枚举类型定义
 export const bookStatusEnum = ['not_started', 'reading', 'completed', 'paused'] as const; // 注意与status_check同步修改
@@ -17,18 +19,28 @@ export const commentTypeEnum = [
     'review'
 ] as const; // 注意与comment_type_check同步修改
 export const storageTypeEnum = ['filesystem', 'localstorage', 'cloud', 'database'] as const; // 注意与storage_type_check同步修改
+export const uploadPolicyEnum = ['local', 'cloud'] as const;
+
+export const LOCAL_OWNER = 'local';
 
 // Books 表（Drizzle Schema）
 export const books = sqliteTable(
     'books',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
-        path: text('path').notNull().unique(),
+        uuid: text('uuid')
+            .notNull()
+            .unique()
+            .$defaultFn(() => uuidv7()),
+        path: text('path').notNull(),
         title: text('title').notNull(),
         author: text('author'),
         format: text('format').notNull(),
         cover: text('cover'),
         storageType: text('storage_type', { enum: storageTypeEnum }).notNull(),
+        ownerId: text('owner_id').notNull().default(LOCAL_OWNER),
+        uploadPolicy: text('upload_policy', { enum: uploadPolicyEnum }).notNull().default('local'),
+        contentHash: text('content_hash'),
         addedAt: integer('added_at')
             .notNull()
             .default(sql`(strftime('%s', 'now'))`),
@@ -73,6 +85,7 @@ export const books = sqliteTable(
             'books_constraints_check',
             sql`${table.totalCharacters} >= 0 AND ${table.readCharacters} >= 0 AND ${table.readCharacters} <= ${table.totalCharacters} AND ${table.fileSize} >= 0`
         ),
+        check('upload_policy_check', sql.raw(`"books"."upload_policy" IN ('local', 'cloud')`)),
 
         // 索引
         index('idx_books_status').on(table.status),
@@ -82,7 +95,10 @@ export const books = sqliteTable(
         index('idx_books_author').on(table.author),
         index('idx_books_deleted_at').on(table.deletedAt),
         index('idx_books_status_added_at').on(table.status, table.addedAt),
-        index('idx_books_status_last_read_at').on(table.status, table.lastReadAt)
+        index('idx_books_status_last_read_at').on(table.status, table.lastReadAt),
+        index('idx_books_path').on(table.path),
+        index('idx_books_owner_id').on(table.ownerId),
+        index('idx_books_content_hash').on(table.contentHash)
     ]
 );
 
@@ -125,10 +141,15 @@ export const comments = sqliteTable(
     'comments',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
-        externalId: text('external_id'), // 外部系统 ID（如 foliate-js 的字符串 ID）
+        uuid: text('uuid')
+            .notNull()
+            .unique()
+            .$defaultFn(() => uuidv7()),
+        externalId: text('external_id'),
         bookId: integer('book_id')
             .notNull()
             .references(() => books.id, { onDelete: 'cascade' }),
+        ownerId: text('owner_id').notNull().default(LOCAL_OWNER),
         content: text('content').notNull(),
         commentType: text('comment_type', { enum: commentTypeEnum }).notNull().default('note'),
         positionInfo: text('position_info', { mode: 'json' }).$type<PositionInfo | null>(),
@@ -161,7 +182,12 @@ export const comments = sqliteTable(
         index('idx_comments_created_at').on(table.createdAt),
         index('idx_comments_deleted_at').on(table.deletedAt),
         index('idx_comments_external_id').on(table.externalId), // 外部 ID 索引
-        index('idx_comments_book_type_created').on(table.bookId, table.commentType, table.createdAt)
+        index('idx_comments_book_type_created').on(
+            table.bookId,
+            table.commentType,
+            table.createdAt
+        ),
+        index('idx_comments_owner_id').on(table.ownerId)
     ]
 );
 
@@ -199,10 +225,12 @@ export type PositionInfo = ReadingProgress;
 
 /**
  * Books 表允许更新的字段列表
- * 排除字段：id, path, format, storage_type, added_at, created_at, updated_at, deleted_at
+ * 排除字段：id, uuid, owner_id, path, format, storage_type, added_at, created_at, updated_at, deleted_at
  */
 export const booksAllowedUpdateFields = generateAllowedUpdateFields(books, [
     'id',
+    'uuid',
+    'owner_id',
     'path', // 路径不允许更新
     'format', // 格式不允许更新
     'storage_type', // 存储类型不允许更新
@@ -214,10 +242,12 @@ export const booksAllowedUpdateFields = generateAllowedUpdateFields(books, [
 
 /**
  * Comments 表允许更新的字段列表
- * 排除字段：id, book_id, created_at, updated_at, deleted_at
+ * 排除字段：id, uuid, owner_id, book_id, created_at, updated_at, deleted_at
  */
 export const commentsAllowedUpdateFields = generateAllowedUpdateFields(comments, [
     'id',
+    'uuid',
+    'owner_id',
     'book_id', // 书籍ID不允许更新
     'created_at', // 创建时间不允许更新
     'updated_at', // 更新时间由触发器自动更新

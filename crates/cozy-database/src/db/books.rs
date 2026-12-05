@@ -13,6 +13,12 @@ pub fn books_migrations() -> Vec<Migration> {
             sql: include_str!("../../../../packages/database/drizzle/books/migrations/0000_init_schema.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 1,
+            description: "identity_and_ownership",
+            sql: include_str!("../../../../packages/database/drizzle/books/migrations/0001_identity_and_ownership.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

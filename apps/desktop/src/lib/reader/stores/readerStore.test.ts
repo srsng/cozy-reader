@@ -39,12 +39,16 @@ type TestModules = {
 function createBook(id: number): Book {
     return {
         id,
+        uuid: `00000000-0000-7000-8000-${String(id).padStart(12, '0')}`,
         path: `D:/books/book-${id}.epub`,
         title: `Book ${id}`,
         author: null,
         format: 'epub',
         cover: null,
         storageType: 'filesystem',
+        ownerId: 'local',
+        uploadPolicy: 'local',
+        contentHash: null,
         addedAt: 1,
         lastReadAt: null,
         currentProgress: {},

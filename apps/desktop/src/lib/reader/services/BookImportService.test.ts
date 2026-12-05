@@ -18,12 +18,16 @@ vi.mock('./DocumentService', () => ({
 function createBook(overrides: Partial<Book> = {}): Book {
     return {
         id: 1,
+        uuid: '00000000-0000-7000-8000-000000000001',
         path: 'D:/books/book.epub',
         title: 'Book',
         author: null,
         format: 'epub',
         cover: null,
         storageType: 'filesystem',
+        ownerId: 'local',
+        uploadPolicy: 'local',
+        contentHash: null,
         addedAt: 1,
         lastReadAt: null,
         currentProgress: {},
