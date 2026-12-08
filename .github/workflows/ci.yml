@@ -73,3 +73,6 @@ jobs:
             # cozy-core 是宿主无关领域核心：迁移由 codegen 从 Drizzle SQL 生成，
             # 契约测试与宿主无关不变量测试（依赖树禁 tauri/axum）在此运行。
             - run: cargo test -p cozy-core
+
+            # 核心与 plugin-sql 数据库路径对齐（防数据分裂）
+            - run: cargo test -p cozy-reader --test db_path_alignment

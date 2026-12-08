@@ -33,6 +33,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // 核心数据库路径与 plugin-sql 的 sqlite:books.db 指向同一文件
+            // （plugin-sql 用 app_config_dir，此处必须一致）
             if let Err(e) = utils::core::resolve_db_path(app.handle()) {
                 tracing::warn!("核心数据库路径解析失败，前端将回退 TS 适配器: {e}");
             }

@@ -10,7 +10,7 @@ use tokio::sync::OnceCell;
 static POOL: OnceCell<sqlx::SqlitePool> = OnceCell::const_new();
 static DB_PATH: OnceLock<String> = OnceLock::new();
 
-/// 记录数据库路径（setup 阶段从 app_data_dir 解析）。
+/// 记录数据库路径（setup 阶段从 app_config_dir 解析）。
 pub fn set_db_path(path: String) {
     let _ = DB_PATH.set(path);
 }
@@ -31,13 +31,15 @@ async fn pool() -> Result<&'static sqlx::SqlitePool, String> {
     .await
 }
 
-/// 在应用 setup 时解析数据目录（与 plugin-sql 的 sqlite:books.db 同一文件）。
+/// 在应用 setup 时解析数据目录。
+/// 必须与 plugin-sql 一致用 app_config_dir（见 tauri-plugin-sql wrapper.rs
+/// DbPool::connect），否则核心会另建空库，用户既有书籍全部不可见。
 pub fn resolve_db_path<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let dir = app
         .path()
-        .app_data_dir()
-        .map_err(|e| format!("获取应用数据目录失败: {e}"))?;
-    std::fs::create_dir_all(&dir).map_err(|e| format!("创建数据目录失败: {e}"))?;
+        .app_config_dir()
+        .map_err(|e| format!("获取应用配置目录失败: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建配置目录失败: {e}"))?;
     let path = dir.join("books.db");
     set_db_path(path.to_string_lossy().to_string());
     Ok(())
