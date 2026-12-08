@@ -4,13 +4,18 @@ const SERVER_URL_KEY = 'cozy-reader:server-url';
 const TOKEN_KEY = 'cozy-reader:server-token';
 
 /**
- * web 端服务端配置。优先级：localStorage（运行时可改）> 构建期环境变量。
- * 未配置返回 null——web 端在线-only，无服务端则无书库（产品定义）。
+ * web 端服务端配置。优先级：
+ * localStorage（运行时可改）> 构建期环境变量 > 同源（SPA 由服务端托管时）。
+ * 同源兜底让「一个二进制 = API + web UI」开箱可用，无需手工配地址。
  */
 export function getWebHostConfig(): RemoteConfig | null {
     const fromStorage =
         typeof localStorage !== 'undefined' ? localStorage.getItem(SERVER_URL_KEY) : null;
-    const baseUrl = fromStorage || import.meta.env.VITE_COZY_SERVER_URL || '';
+    const sameOrigin =
+        typeof window !== 'undefined' && /^https?:$/.test(window.location.protocol)
+            ? window.location.origin
+            : '';
+    const baseUrl = fromStorage || import.meta.env.VITE_COZY_SERVER_URL || sameOrigin;
     if (!baseUrl) return null;
 
     const token =

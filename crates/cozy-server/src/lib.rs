@@ -46,14 +46,30 @@ pub fn build_router(state: AppState, web_root: Option<std::path::PathBuf>) -> Ro
             auth::require_token,
         ));
 
+    // 未知 API 路径必须 404 JSON，不能被 SPA 回退吞成 200 HTML
+    // （否则客户端把 HTML 当 JSON 解析）。
+    let api_routes = api_routes.fallback(api_unknown);
     let mut router = Router::new().nest("/api", api_routes).with_state(state);
 
-    // 一个二进制 = API + web UI（静态 SPA 托管）
+    // 一个二进制 = API + web UI（静态 SPA 托管）。
+    // SPA 客户端路由（如 /reader）无对应文件，必须回退 index.html，
+    // 否则深链接与刷新返回 404。
     if let Some(root) = web_root {
-        router = router.fallback_service(tower_http::services::ServeDir::new(root));
+        let index = root.join("index.html");
+        router = router.fallback_service(
+            tower_http::services::ServeDir::new(root)
+                .fallback(tower_http::services::ServeFile::new(index)),
+        );
     }
 
     router
+}
+
+async fn api_unknown() -> impl axum::response::IntoResponse {
+    (
+        axum::http::StatusCode::NOT_FOUND,
+        axum::Json(serde_json::json!({ "error": "unknown API endpoint" })),
+    )
 }
 
 /// 打开数据库并构建应用状态。
