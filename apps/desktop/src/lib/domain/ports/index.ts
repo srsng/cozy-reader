@@ -15,7 +15,10 @@ import type {
     ProgressState,
     SearchHit,
     SearchQuery,
-    SettingsPatch
+    SettingsPatch,
+    TaskRecord,
+    TaskSnapshot,
+    TaskSpec
 } from './types';
 
 export * from './types';
@@ -51,6 +54,13 @@ export interface SettingsPort {
     setBookSettings(id: BookId, patch: SettingsPatch): Promise<void>;
 }
 
+export interface TaskPort {
+    submit(task: TaskSpec): Promise<string>;
+    snapshot(): Promise<TaskSnapshot>;
+    /** 未完成任务（重启恢复用） */
+    pending(): Promise<TaskRecord[]>;
+}
+
 export interface EventStream {
     snapshot(aggregate: AggregateId): Promise<AggregateSnapshot>;
     subscribe(aggregate: AggregateId, fromSeq: number): AsyncIterable<DomainEvent>;
@@ -62,5 +72,6 @@ export interface DomainPorts {
     annotations: AnnotationPort;
     search: SearchPort;
     settings: SettingsPort;
+    tasks: TaskPort;
     events: EventStream;
 }

@@ -185,3 +185,23 @@ pub async fn core_index_section(
 pub async fn core_available() -> bool {
     pool().await.is_ok()
 }
+
+// ===== Tasks =====
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn core_submit_task(kind: String, book_id: Option<String>) -> Result<String, String> {
+    let tasks = cozy_core::Tasks::new(pool().await?.clone());
+    tasks.submit(&kind, book_id.as_deref()).await.map_err(err)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn core_task_snapshot() -> Result<cozy_core::TaskSnapshot, String> {
+    let tasks = cozy_core::Tasks::new(pool().await?.clone());
+    tasks.snapshot().await.map_err(err)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn core_pending_tasks() -> Result<Vec<cozy_core::Task>, String> {
+    let tasks = cozy_core::Tasks::new(pool().await?.clone());
+    tasks.pending().await.map_err(err)
+}

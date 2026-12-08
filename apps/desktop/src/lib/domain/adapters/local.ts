@@ -24,7 +24,11 @@ import type {
     SearchPort,
     SearchQuery,
     SettingsPort,
-    SettingsPatch
+    SettingsPatch,
+    TaskPort,
+    TaskRecord,
+    TaskSnapshot,
+    TaskSpec
 } from '../ports';
 import { domainEvents } from '../events/bus';
 
@@ -216,6 +220,24 @@ export class LocalSettingsPort implements SettingsPort {
     }
 }
 
+/**
+ * 本地过渡适配器的任务端口：TS 侧无任务表，明确不支持而非假装成功。
+ * 任务能力由 Rust 核心提供（CoreTaskPort / RemoteTaskPort）。
+ */
+export class LocalTaskPort implements TaskPort {
+    async submit(_task: TaskSpec): Promise<string> {
+        throw new Error('Task queue requires the Rust core; not available in the TS fallback');
+    }
+
+    async snapshot(): Promise<TaskSnapshot> {
+        return { tasks: [] };
+    }
+
+    async pending(): Promise<TaskRecord[]> {
+        return [];
+    }
+}
+
 /** 每安装一个的设备身份（本地持久化；无 localStorage 环境退化为内存态） */
 let memoryDeviceId: DeviceId | null = null;
 
@@ -240,6 +262,7 @@ export function createLocalPorts() {
         annotations: new LocalAnnotationPort(),
         search: new LocalSearchPort(),
         settings: new LocalSettingsPort(),
+        tasks: new LocalTaskPort(),
         events: domainEvents
     };
 }

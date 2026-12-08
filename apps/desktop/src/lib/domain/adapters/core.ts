@@ -19,7 +19,11 @@ import type {
     SearchPort,
     SearchQuery,
     SettingsPort,
-    SettingsPatch
+    SettingsPatch,
+    TaskPort,
+    TaskRecord,
+    TaskSnapshot,
+    TaskSpec
 } from '../ports';
 import type { Comment } from '../generated/Comment';
 import type { CommentPatch } from '../generated/CommentPatch';
@@ -168,6 +172,24 @@ export class CoreSettingsPort implements SettingsPort {
     }
 }
 
+/** 桌面任务端口：经 Tauri command 调用核心 tasks 表。 */
+export class CoreTaskPort implements TaskPort {
+    async submit(task: TaskSpec): Promise<string> {
+        return invoke<string>('core_submit_task', {
+            kind: task.kind,
+            book_id: task.bookId ?? null
+        });
+    }
+
+    async snapshot(): Promise<TaskSnapshot> {
+        return invoke<TaskSnapshot>('core_task_snapshot');
+    }
+
+    async pending(): Promise<TaskRecord[]> {
+        return invoke<TaskRecord[]>('core_pending_tasks');
+    }
+}
+
 export function createCorePorts() {
     return {
         library: new CoreLibraryPort(),
@@ -175,6 +197,7 @@ export function createCorePorts() {
         annotations: new CoreAnnotationPort(),
         search: new CoreSearchPort(),
         settings: new CoreSettingsPort(),
+        tasks: new CoreTaskPort(),
         events: domainEvents
     };
 }

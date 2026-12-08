@@ -18,7 +18,11 @@ import type {
     SearchPort,
     SearchQuery,
     SettingsPort,
-    SettingsPatch
+    SettingsPatch,
+    TaskPort,
+    TaskRecord,
+    TaskSnapshot,
+    TaskSpec
 } from '../ports';
 import type { Comment } from '../generated/Comment';
 import type { CommentPatch } from '../generated/CommentPatch';
@@ -244,6 +248,25 @@ export class RemoteSettingsPort implements SettingsPort {
     }
 }
 
+export class RemoteTaskPort implements TaskPort {
+    constructor(private client: RemoteClient) {}
+
+    async submit(task: TaskSpec): Promise<string> {
+        return this.client.post<string>('/api/tasks', {
+            kind: task.kind,
+            bookId: task.bookId ?? null
+        });
+    }
+
+    async snapshot(): Promise<TaskSnapshot> {
+        return this.client.get<TaskSnapshot>('/api/tasks');
+    }
+
+    async pending(): Promise<TaskRecord[]> {
+        return this.client.get<TaskRecord[]>('/api/tasks/pending');
+    }
+}
+
 export function createRemotePorts(config: RemoteConfig) {
     const client = new RemoteClient(config);
     return {
@@ -252,6 +275,7 @@ export function createRemotePorts(config: RemoteConfig) {
         annotations: new RemoteAnnotationPort(client),
         search: new RemoteSearchPort(client),
         settings: new RemoteSettingsPort(client),
+        tasks: new RemoteTaskPort(client),
         events: domainEvents
     };
 }

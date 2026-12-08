@@ -199,6 +199,29 @@ describe.skipIf(!binaryExists)('端口契约：远程适配器（真实服务端
         }
     });
 
+    it('任务端口：提交 → 快照 → pending', async () => {
+        const id = await ports.tasks.submit({ kind: 'import', bookId: 'b-task' });
+        expect(id).toBeTruthy();
+        const snap = await ports.tasks.snapshot();
+        const task = snap.tasks.find((t) => t.id === id);
+        expect(task?.state).toBe('queued');
+        expect(task?.kind).toBe('import');
+        const pending = await ports.tasks.pending();
+        expect(pending.some((t) => t.id === id)).toBe(true);
+    });
+
+    it('索引产生 done 任务（失败可见机制）', async () => {
+        const id = await ports.library.importBook({ kind: 'local-path', path: '/idx.epub' });
+        await fetch(`${baseUrl}/api/books/${id}/sections`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sectionIndex: 0, text: '索引内容' })
+        });
+        const snap = await ports.tasks.snapshot();
+        const idx = snap.tasks.find((t) => t.kind === 'index' && t.bookId === id);
+        expect(idx?.state).toBe('done');
+    });
+
     it('不存在的书抛错（detailed error）', async () => {
         await expect(ports.library.getBook('missing')).resolves.toBeNull();
         await expect(

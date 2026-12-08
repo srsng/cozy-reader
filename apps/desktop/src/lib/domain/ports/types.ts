@@ -85,6 +85,31 @@ export interface SearchHit {
 
 export type SettingsPatch = Record<string, unknown>;
 
+export type TaskKind = 'import' | 'index' | 'tts';
+export type TaskState = 'queued' | 'running' | 'done' | 'failed';
+
+export interface TaskSpec {
+    kind: TaskKind;
+    bookId?: BookId;
+}
+
+export interface TaskRecord {
+    id: string;
+    ownerId: string;
+    kind: string;
+    state: TaskState;
+    bookId: string | null;
+    /** 失败原因（detailed result，不静默吞错） */
+    error: string | null;
+    progress: number | null;
+    createdAt: number;
+    updatedAt: number;
+}
+
+export interface TaskSnapshot {
+    tasks: TaskRecord[];
+}
+
 export type AggregateId = { kind: 'book'; id: BookId } | { kind: 'annotations'; id: BookId };
 
 export type DomainEvent =

@@ -61,6 +61,9 @@ pub fn run() {
             utils::core::core_annotation_delete,
             utils::core::core_search_library,
             utils::core::core_index_section,
+            utils::core::core_submit_task,
+            utils::core::core_task_snapshot,
+            utils::core::core_pending_tasks,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
