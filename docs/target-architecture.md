@@ -19,12 +19,12 @@
 
 与既有文档的关系：
 
-| 文档 | 职责 | 与本文关系 |
-| --- | --- | --- |
-| `interaction-architecture.md` | 交互三层（已实施） | 本文遵守其 Reader 边界；kernel 留在客户端 UI 层 |
-| `architecture-guidance.md` | 领域层缺口与 P0–P2（前瞻） | 本文是其部署形态具体化；D4/4.7 被本文演进（见 §12） |
-| `settings-system/design.md` + `progress.md` | settings 重构（在途） | 本文 SettingsPort 与其对齐，不重新设计 settings |
-| `crates/_cozy-chat/DESIGN.md` | axum+WS+broadcast 骨架 | 服务端 crate 复用其形态，不复用其 Matrix 业务 |
+| 文档                                        | 职责                       | 与本文关系                                          |
+| ------------------------------------------- | -------------------------- | --------------------------------------------------- |
+| `interaction-architecture.md`               | 交互三层（已实施）         | 本文遵守其 Reader 边界；kernel 留在客户端 UI 层     |
+| `architecture-guidance.md`                  | 领域层缺口与 P0–P2（前瞻） | 本文是其部署形态具体化；D4/4.7 被本文演进（见 §12） |
+| `settings-system/design.md` + `progress.md` | settings 重构（在途）      | 本文 SettingsPort 与其对齐，不重新设计 settings     |
+| `crates/_cozy-chat/DESIGN.md`               | axum+WS+broadcast 骨架     | 服务端 crate 复用其形态，不复用其 Matrix 业务       |
 
 ---
 
@@ -32,24 +32,24 @@
 
 ### 1.1 确认的需求
 
-| # | 需求 | 含义 |
-| --- | --- | --- |
-| R1 | 可选 web 端 | 同一 Svelte 前端能在浏览器运行，访问服务端书库；web 是可选部署，不是桌面端重写 |
-| R2 | 服务端共享书库 | 多客户端（桌面×N、web×N）共享同一书库：书文件、进度、批注、索引 |
-| R3 | Rust 承担图书服务后端 | 领域与数据逻辑收敛到 Rust 核心，桌面进程内与服务端独立进程**同一份实现** |
-| R4 | 桌面离线优先 | 无服务端时桌面端完整可用（现状保持）；阅读秒开、翻页零 RPC |
+| #   | 需求                  | 含义                                                                           |
+| --- | --------------------- | ------------------------------------------------------------------------------ |
+| R1  | 可选 web 端           | 同一 Svelte 前端能在浏览器运行，访问服务端书库；web 是可选部署，不是桌面端重写 |
+| R2  | 服务端共享书库        | 多客户端（桌面×N、web×N）共享同一书库：书文件、进度、批注、索引                |
+| R3  | Rust 承担图书服务后端 | 领域与数据逻辑收敛到 Rust 核心，桌面进程内与服务端独立进程**同一份实现**       |
+| R4  | 桌面离线优先          | 无服务端时桌面端完整可用（现状保持）；阅读秒开、翻页零 RPC                     |
 
 ### 1.2 确认的非需求（明确排除）
 
-| 排除项 | 理由 |
-| --- | --- |
-| 摆脱 webview / 替换渲染引擎 | foliate 的排版本质是浏览器引擎（CSS 多列 + `getClientRects`）；Servo 的 fragmentation RFC（servo/servo#22397）2019 年开至今 open，Blitz 自述 no-JS。换引擎 = 降级 + 重写 fork 的 31 个渲染层 commit |
-| 流式读书（HTTP Range） | 用户明确排除。web 端整文件 fetch → `File` → foliate，与桌面现有路径同构 |
-| web 端离线（PWA/IndexedDB 全量缓存） | web 端定义为服务端书库的在线视图；离线是桌面端的职责 |
-| WASM 领域核心进浏览器 | web 端永远有服务端，不需要进程内核心；WASM 仅在"离线 web"成为真需求时另立项 |
-| 多用户 / 权限 / 认证体系 | 首期单用户多设备，但**预留 owner 维度**（§6.7）；权限/共享/账号系统独立立项（D11）。留维度不留功能 |
-| 像素布局 / 渲染缓存同步 | guidance §五继续有效：排版依赖屏幕/字体/字号，换设备即失效 |
-| 大爆炸式重写 | 迁移一律 strangler（逐端口替换），见 §10 |
+| 排除项                               | 理由                                                                                                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 摆脱 webview / 替换渲染引擎          | foliate 的排版本质是浏览器引擎（CSS 多列 + `getClientRects`）；Servo 的 fragmentation RFC（servo/servo#22397）2019 年开至今 open，Blitz 自述 no-JS。换引擎 = 降级 + 重写 fork 的 31 个渲染层 commit |
+| 流式读书（HTTP Range）               | 用户明确排除。web 端整文件 fetch → `File` → foliate，与桌面现有路径同构                                                                                                                             |
+| web 端离线（PWA/IndexedDB 全量缓存） | web 端定义为服务端书库的在线视图；离线是桌面端的职责                                                                                                                                                |
+| WASM 领域核心进浏览器                | web 端永远有服务端，不需要进程内核心；WASM 仅在"离线 web"成为真需求时另立项                                                                                                                         |
+| 多用户 / 权限 / 认证体系             | 首期单用户多设备，但**预留 owner 维度**（§6.7）；权限/共享/账号系统独立立项（D11）。留维度不留功能                                                                                                  |
+| 像素布局 / 渲染缓存同步              | guidance §五继续有效：排版依赖屏幕/字体/字号，换设备即失效                                                                                                                                          |
+| 大爆炸式重写                         | 迁移一律 strangler（逐端口替换），见 §10                                                                                                                                                            |
 
 ### 1.3 关键不变量（全文遵守）
 
@@ -97,13 +97,13 @@
 
 **真相模型（D12）：**
 
-| 数据 | 桌面（A/B） | web（C） | 服务端 |
-| --- | --- | --- | --- |
-| 书文件 | **本地 fs 永远权威**；按书 `uploadPolicy`（local / cloud）可选上传副本，上传后本地仍保留 | 不持久持有；仅可见 cloud 书，按需整文件下载 | 已上传书的副本（磁盘，D16）；非强制主副本 |
-| 进度/批注 | 本地 SQLite 权威；B 下 op log 最终一致 | 服务端即真相（仅 cloud 书） | 共享书库权威 + 同步中继（仅 cloud 书） |
-| 每书设置 | 本地 DB（`books.readerSettings`） | 服务端 | 同步 |
-| 全局应用设置 | 本地 store（tauri-plugin-store） | localStorage / 服务端用户偏好 | 可选同步 |
-| 像素布局/视图缓存 | 仅本地内存 | 仅本地内存 | **永不存储** |
+| 数据              | 桌面（A/B）                                                                              | web（C）                                    | 服务端                                    |
+| ----------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------- |
+| 书文件            | **本地 fs 永远权威**；按书 `uploadPolicy`（local / cloud）可选上传副本，上传后本地仍保留 | 不持久持有；仅可见 cloud 书，按需整文件下载 | 已上传书的副本（磁盘，D16）；非强制主副本 |
+| 进度/批注         | 本地 SQLite 权威；B 下 op log 最终一致                                                   | 服务端即真相（仅 cloud 书）                 | 共享书库权威 + 同步中继（仅 cloud 书）    |
+| 每书设置          | 本地 DB（`books.readerSettings`）                                                        | 服务端                                      | 同步                                      |
+| 全局应用设置      | 本地 store（tauri-plugin-store）                                                         | localStorage / 服务端用户偏好               | 可选同步                                  |
+| 像素布局/视图缓存 | 仅本地内存                                                                               | 仅本地内存                                  | **永不存储**                              |
 
 B 与 C 可共存：同一服务端，多桌面 + 多 web。桌面离线时本地核心照常工作，
 重连后 op log 追平（§9）。
@@ -164,23 +164,23 @@ B 与 C 可共存：同一服务端，多桌面 + 多 web。桌面离线时本�
 
 ## 四、现状事实（本文设计的出发点）
 
-| 事实 | 出处 | 对设计的影响 |
-| --- | --- | --- |
-| Rust 侧仅 646 行、6 个 Tauri 命令（fs/sql 注册/devtools），无领域逻辑 | `crates/cozy-reader-tauri/src/lib.rs:34-41` | 核心从零建，无历史包袱；平台命令保留 |
-| 持久层 5434 行 TS，直依赖 `@tauri-apps/plugin-sql` | `packages/database/src/core/database/manager.ts:1`、`execution/executor.ts:6` | web 端不可用此路径；须被端口隔离，最终退役 |
-| `readerStore` 1000 行串 view 事件→BookService→SQL，双写 | `readerStore.ts:132,240,257`；`bookDataStore.ts:202` | guidance P0 4.3 先行；端口化后单一真相 |
-| `books.id` autoincrement + `path` unique；`storageType` 已含 `'cloud'` 但身份撑不起 | `schema.ts:25-26,7` | guidance P0 4.1 UUID 先行；cloud 枚举待服务端落地才有意义 |
-| `bookHash` 死字段（仅 TS 类型，无计算点） | `types.ts:440,535` | 导入时激活为 contentHash（Rust 侧计算，D2） |
-| 批注只存 bare CFI，`externalId` 兜底身份 | `commentConverter.ts:21,40-41` | guidance P0 4.2 Locator+TextQuote 先行 |
-| `ReadingProgress` 开放索引签名 grab-bag | `schema.ts:172-190` | 收敛为 Locator discriminated union |
-| 17 个文件直 import `@tauri-apps/`（含组件/运行时/设置） | grep 统计（§13 附录） | web 适配工作量清单；结构测试冻结新增 |
-| `backend/backendService.svelte.ts` 是 62B 空类；`ipc.ts` 仅 invoke 薄封装 | 文件实测 | 端口层是新建，不是改造既有抽象 |
-| 前端已是 adapter-static SPA（`fallback: index.html`） | `apps/desktop/svelte.config.js` | **web 构建产物已存在**，缺的是运行时适配而非构建改造 |
-| 持久化已有 adapter 抽象（LazyStore） | `utils/persistence/adapters/lazyStore.ts` | web 设置存储 = 新增一个 adapter，自然扩展 |
-| foliate fork ahead 31 / behind 15，改动集中在 paginator/pdf/tts/overlayer | GitHub compare API（2026-12-05） | 渲染层投入留在客户端；核心不碰渲染 |
-| `cozy-database-codegen` 已从 Drizzle SQL 生成 Rust 迁移注册 | `crates/cozy-database/src/db/books.rs` | schema 单一真相可留在 Drizzle，Rust 共享迁移（D9） |
-| `_cozy-chat/DESIGN.md`：axum+WS+broadcast、独立进程 | 该文档 | 服务端 crate 形态参照 |
-| CI 已有 web job + rust job | `TODO.md:158` | 契约测试/迁移测试挂入既有流水线 |
+| 事实                                                                                | 出处                                                                          | 对设计的影响                                              |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Rust 侧仅 646 行、6 个 Tauri 命令（fs/sql 注册/devtools），无领域逻辑               | `crates/cozy-reader-tauri/src/lib.rs:34-41`                                   | 核心从零建，无历史包袱；平台命令保留                      |
+| 持久层 5434 行 TS，直依赖 `@tauri-apps/plugin-sql`                                  | `packages/database/src/core/database/manager.ts:1`、`execution/executor.ts:6` | web 端不可用此路径；须被端口隔离，最终退役                |
+| `readerStore` 1000 行串 view 事件→BookService→SQL，双写                             | `readerStore.ts:132,240,257`；`bookDataStore.ts:202`                          | guidance P0 4.3 先行；端口化后单一真相                    |
+| `books.id` autoincrement + `path` unique；`storageType` 已含 `'cloud'` 但身份撑不起 | `schema.ts:25-26,7`                                                           | guidance P0 4.1 UUID 先行；cloud 枚举待服务端落地才有意义 |
+| `bookHash` 死字段（仅 TS 类型，无计算点）                                           | `types.ts:440,535`                                                            | 导入时激活为 contentHash（Rust 侧计算，D2）               |
+| 批注只存 bare CFI，`externalId` 兜底身份                                            | `commentConverter.ts:21,40-41`                                                | guidance P0 4.2 Locator+TextQuote 先行                    |
+| `ReadingProgress` 开放索引签名 grab-bag                                             | `schema.ts:172-190`                                                           | 收敛为 Locator discriminated union                        |
+| 17 个文件直 import `@tauri-apps/`（含组件/运行时/设置）                             | grep 统计（§13 附录）                                                         | web 适配工作量清单；结构测试冻结新增                      |
+| `backend/backendService.svelte.ts` 是 62B 空类；`ipc.ts` 仅 invoke 薄封装           | 文件实测                                                                      | 端口层是新建，不是改造既有抽象                            |
+| 前端已是 adapter-static SPA（`fallback: index.html`）                               | `apps/desktop/svelte.config.js`                                               | **web 构建产物已存在**，缺的是运行时适配而非构建改造      |
+| 持久化已有 adapter 抽象（LazyStore）                                                | `utils/persistence/adapters/lazyStore.ts`                                     | web 设置存储 = 新增一个 adapter，自然扩展                 |
+| foliate fork ahead 31 / behind 15，改动集中在 paginator/pdf/tts/overlayer           | GitHub compare API（2026-12-05）                                              | 渲染层投入留在客户端；核心不碰渲染                        |
+| `cozy-database-codegen` 已从 Drizzle SQL 生成 Rust 迁移注册                         | `crates/cozy-database/src/db/books.rs`                                        | schema 单一真相可留在 Drizzle，Rust 共享迁移（D9）        |
+| `_cozy-chat/DESIGN.md`：axum+WS+broadcast、独立进程                                 | 该文档                                                                        | 服务端 crate 形态参照                                     |
+| CI 已有 web job + rust job                                                          | `TODO.md:158`                                                                 | 契约测试/迁移测试挂入既有流水线                           |
 
 ---
 
@@ -239,8 +239,8 @@ interface EventStream {
 ```ts
 type FileSource =
     | { kind: 'local-path'; path: string } // 桌面：convertFileSrc → fetch → File
-    | { kind: 'url'; url: string }         // web/桌面连服务端：整文件 GET → File
-    | { kind: 'file'; file: File };        // 拖拽/选择器：两宿主通用
+    | { kind: 'url'; url: string } // web/桌面连服务端：整文件 GET → File
+    | { kind: 'file'; file: File }; // 拖拽/选择器：两宿主通用
 ```
 
 `DocumentService.loadBookContent` 按 kind 分发，**三条路径最终都汇入现有
@@ -323,7 +323,7 @@ crates/
   2.3.0 依赖 sqlx 0.8.6（`Cargo.lock` 实测，含 sqlx-sqlite + libsqlite3-sys
   0.30.1）；rusqlite 不存在。选 sqlx 零新增驱动，且与 plugin-sql 同版本线。
 - `cozy-core` 直接依赖 sqlx（`default-features = false, features =
-  ["sqlite", "runtime-tokio", "migrate"]`），按需收窄 feature，不继承
+["sqlite", "runtime-tokio", "migrate"]`），按需收窄 feature，不继承
   plugin-sql 带入的 mysql/postgres。offline mode（`sqlx-data.json`）编译期
   检查查询；FTS5 / WAL 支持。
 - 桌面 `tauri-plugin-sql` 退役（§6.6）后，sqlx 由核心直接持有，版本线连续，
@@ -364,7 +364,7 @@ crates/
    归属，device 是同步来源）。所有聚合根（book / annotation / progress /
    settings）带 `owner_id` 列，默认 `LOCAL_OWNER`。
 2. **存储路径含 owner 段**：服务端书文件路径 `{storage_root}/{owner_id}/
-   {content_hash}`，SQLite 查询一律带 `owner_id` 谓词（单用户阶段恒等于
+{content_hash}`，SQLite 查询一律带 `owner_id` 谓词（单用户阶段恒等于
    LOCAL_OWNER，但索引/查询形状已按多 owner 设计）。未来加用户 = 新增 owner
    值 + 路径段，不改表结构、不改查询形状。
 3. **op log 带 owner**：`sync_ops` 含 `owner_id`，同步按 owner 分区。
@@ -399,11 +399,11 @@ crates/
 
 - axum + tokio，独立二进制（参照 `_cozy-chat/DESIGN.md` 形态，不复活其业务）。
 - 单进程三职责：
-  1. **HTTP API**：领域端口的远程暴露（与 Tauri command 同语义）。
-  2. **WS 事件**：`DomainEvent` broadcast（tokio broadcast，同形状）。
-  3. **静态 SPA 托管**：`pnpm build` 产物（adapter-static）由同一二进制伺服
-     （tower-http ServeDir / rust-embed）。**一个二进制 = API + web UI**，
-     部署最简。
+    1. **HTTP API**：领域端口的远程暴露（与 Tauri command 同语义）。
+    2. **WS 事件**：`DomainEvent` broadcast（tokio broadcast，同形状）。
+    3. **静态 SPA 托管**：`pnpm build` 产物（adapter-static）由同一二进制伺服
+       （tower-http ServeDir / rust-embed）。**一个二进制 = API + web UI**，
+       部署最简。
 - 书文件服务：整文件 `GET /books/:id/file`、`PUT`（**可选**上传，D12）。
   磁盘存储先行（D16），对象存储适配器后补。contentHash 去重。
   仅 `uploadPolicy = cloud` 的书上传；local 书永不出本地。
@@ -435,17 +435,17 @@ crates/
 
 ### 8.2 需适配的（17 个 `@tauri-apps/` 直依赖文件，按类别）
 
-| 类别 | 现状出处 | web 等价 |
-| --- | --- | --- |
-| SQL | `packages/database` manager/executor | 远程适配器 → 服务端 API（TS 数据库层不进 web 运行时） |
-| fs / 文件信息 | `apis/fs.ts`、`DocumentService.ts` | FileSource url kind → 服务端整文件 GET |
-| invoke/event | `backend/ipc.ts` | 远程适配器 HTTP + WS |
-| clipboard | `backend/clipboard.ts` | `navigator.clipboard` |
-| platform/os | `apis/platform.ts`、`platform/types.ts` | `navigator.userAgent` 等浏览器 API |
-| window/运行时 | `WindowRuntime.svelte.ts` 等 | 浏览器 window（能力子集，缺失能力降级） |
-| dialog/文件选择 | `file-drop.svelte`、background images | HTML input / drag-drop（File kind 已通用） |
-| store/持久化 | `persistence/adapters/lazyStore.ts`、`settings/Theme.ts` | 新增 localStorage adapter（既有 adapter 抽象自然扩展） |
-| 媒体/图片 | `typography/image.svelte`、`media.svelte` | 标准 URL（服务端 or data URL） |
+| 类别            | 现状出处                                                 | web 等价                                               |
+| --------------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| SQL             | `packages/database` manager/executor                     | 远程适配器 → 服务端 API（TS 数据库层不进 web 运行时）  |
+| fs / 文件信息   | `apis/fs.ts`、`DocumentService.ts`                       | FileSource url kind → 服务端整文件 GET                 |
+| invoke/event    | `backend/ipc.ts`                                         | 远程适配器 HTTP + WS                                   |
+| clipboard       | `backend/clipboard.ts`                                   | `navigator.clipboard`                                  |
+| platform/os     | `apis/platform.ts`、`platform/types.ts`                  | `navigator.userAgent` 等浏览器 API                     |
+| window/运行时   | `WindowRuntime.svelte.ts` 等                             | 浏览器 window（能力子集，缺失能力降级）                |
+| dialog/文件选择 | `file-drop.svelte`、background images                    | HTML input / drag-drop（File kind 已通用）             |
+| store/持久化    | `persistence/adapters/lazyStore.ts`、`settings/Theme.ts` | 新增 localStorage adapter（既有 adapter 抽象自然扩展） |
+| 媒体/图片       | `typography/image.svelte`、`media.svelte`                | 标准 URL（服务端 or data URL）                         |
 
 纪律：web 等价实现**只进适配器层**；结构测试禁止组件/服务新增
 `@tauri-apps/` 直 import（既有 17 处随端口化逐步收口）。
@@ -552,11 +552,11 @@ crates/
 
 guidance 4.4 的 snapshot + seq + 全量替换语义**不变**。传输随宿主演进：
 
-| 阶段 | 桌面 | web | 形状 |
-| --- | --- | --- | --- |
-| 1 | 进程内 TS bus | —（stub） | DomainEvent（TS 定义） |
-| 2 | Tauri event channel（核心→webview） | — | 同形状（ts-rs 生成 TS） |
-| 3 | channel + 同步 op log | WS broadcast | 同形状 |
+| 阶段 | 桌面                                | web          | 形状                    |
+| ---- | ----------------------------------- | ------------ | ----------------------- |
+| 1    | 进程内 TS bus                       | —（stub）    | DomainEvent（TS 定义）  |
+| 2    | Tauri event channel（核心→webview） | —            | 同形状（ts-rs 生成 TS） |
+| 3    | channel + 同步 op log               | WS broadcast | 同形状                  |
 
 晚订阅不丢状态（snapshot-then-events）全程保持。服务端 WS 用 tokio broadcast
 （`_cozy-chat` 形态），多订阅者天然支持。
@@ -589,18 +589,69 @@ guidance 4.7 建议"进程内 facade 复用 interaction kernel 注册表"，其�
 
 继承 guidance D1–D7（继续有效）。本文新增/修订：
 
-| # | 决策点 | 本文推荐 | 备选 / 说明 |
-| --- | --- | --- | --- |
-| D8 | 领域核心语言与宿主 | Rust crate，两种宿主（Tauri 进程内 / axum 服务端）；TS 领域模块是过渡非终态 | 修订 guidance D4（TS domain 先行）：第二客户端已声明，Rust 单实现避免双语言双份逻辑 |
-| D9 | schema 所有权 | Drizzle 继续单一真相；Rust 共享迁移；DTO 走 ts-rs | 反转（Rust 拥有 schema）留到 TS 层退役后再决策，避免双源漂移 |
-| D10 | web 端模型 | 在线-only，服务端背书，整文件下载 | 排除流式 / PWA 离线 / WASM 核心（用户明确） |
-| D11 | 用户范围 | **单用户多设备实现，但预留 OwnerId 缝**（§6.7）：聚合根带 `owner_id`（默认 local owner）、存储路径含 owner 段、op log 带 owner；**不**把单值改数组、**不**现在建权限/认证模型 | 多用户/权限/共享独立立项；留缝使未来加 owner 维度是加法非重写 |
-| D12 | 真相模型 | **本地优先 + 书可选上云**：每书 `uploadPolicy`（local/cloud，默认 local）；本地 fs 永远权威，云端是可选副本/共享通道；web 仅见 cloud 书 | 服务端权威（桌面纯缓存）违背 R4；强制全量上云违背"可选"，均不取 |
-| D13 | 跨客户端 API 注册表 | 领域端口（Rust 核心）；interaction kernel 留 UI 本地 | 修订 guidance 4.7/D7：前提（TS 领域、无第二客户端）已变 |
-| D14 | 事件传输 | 一个 DomainEvent 形状；TS bus→Tauri channel→WS | 形状全程不变，传输随宿主演进 |
-| D15 | SQLite 驱动 | **sqlx 0.8（已定）**：已随 tauri-plugin-sql 在 Cargo.lock（0.8.6），零新增驱动 | rusqlite 不在依赖树，不取；原 spike 关闭 |
-| D16 | 服务端书文件存储 | 本地磁盘先行 | 对象存储适配器后补（S3/R2/GCS），接口先抽象 |
-| D17 | 认证 | 桌面 bearer token / web session cookie；loopback 默认；非 loopback 强制 TLS | 匿名局域网监听明确禁止（Rex 反面教材） |
+| #   | 决策点              | 本文推荐                                                                                                                                                                      | 备选 / 说明                                                                         |
+| --- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| D8  | 领域核心语言与宿主  | Rust crate，两种宿主（Tauri 进程内 / axum 服务端）；TS 领域模块是过渡非终态                                                                                                   | 修订 guidance D4（TS domain 先行）：第二客户端已声明，Rust 单实现避免双语言双份逻辑 |
+| D9  | schema 所有权       | Drizzle 继续单一真相；Rust 共享迁移；DTO 走 ts-rs                                                                                                                             | 反转（Rust 拥有 schema）留到 TS 层退役后再决策，避免双源漂移                        |
+| D10 | web 端模型          | 在线-only，服务端背书，整文件下载                                                                                                                                             | 排除流式 / PWA 离线 / WASM 核心（用户明确）                                         |
+| D11 | 用户范围            | **单用户多设备实现，但预留 OwnerId 缝**（§6.7）：聚合根带 `owner_id`（默认 local owner）、存储路径含 owner 段、op log 带 owner；**不**把单值改数组、**不**现在建权限/认证模型 | 多用户/权限/共享独立立项；留缝使未来加 owner 维度是加法非重写                       |
+| D12 | 真相模型            | **本地优先 + 书可选上云**：每书 `uploadPolicy`（local/cloud，默认 local）；本地 fs 永远权威，云端是可选副本/共享通道；web 仅见 cloud 书                                       | 服务端权威（桌面纯缓存）违背 R4；强制全量上云违背"可选"，均不取                     |
+| D13 | 跨客户端 API 注册表 | 领域端口（Rust 核心）；interaction kernel 留 UI 本地                                                                                                                          | 修订 guidance 4.7/D7：前提（TS 领域、无第二客户端）已变                             |
+| D14 | 事件传输            | 一个 DomainEvent 形状；TS bus→Tauri channel→WS                                                                                                                                | 形状全程不变，传输随宿主演进                                                        |
+| D15 | SQLite 驱动         | **sqlx 0.8（已定）**：已随 tauri-plugin-sql 在 Cargo.lock（0.8.6），零新增驱动                                                                                                | rusqlite 不在依赖树，不取；原 spike 关闭                                            |
+| D16 | 服务端书文件存储    | 本地磁盘先行                                                                                                                                                                  | 对象存储适配器后补（S3/R2/GCS），接口先抽象                                         |
+| D18 | TTS 朗读            | **已规划不设排期**（§十二·补）；立项时倾向系统 speechSynthesis 先行、引擎走 adapter                                                                                           | 云端/本地神经引擎后评估；现状零引擎零 UI                                            |
+| D19 | 桌面端口偏好        | 默认 auto（核心可用即切）；可锁 core/ts 作逃生阀（localStorage cozy-reader:port-preference）                                                                                  | 锁 core 不可用时抛错不静默降级                                                      |
+| D17 | 认证                | 桌面 bearer token / web session cookie；loopback 默认；非 loopback 强制 TLS                                                                                                   | 匿名局域网监听明确禁止（Rex 反面教材）                                              |
+
+---
+
+## 十二·补、TTS 朗读规划（已规划，**不设排期**）
+
+用户定案：TTS 先不做，规划留档，不排期、不占阶段。以下为将来立项时的技术底稿。
+
+### 现状盘点（代码事实）
+
+| 已有                                                                                | 缺失                                          |
+| ----------------------------------------------------------------------------------- | --------------------------------------------- |
+| `TTSConfig` 类型完整（ttsRate/ttsVoice/ttsLocation/showTTSBar/ttsHighlightOptions） | **无任何 TTS UI 组件**                        |
+| `ViewState.ttsEnabled` 状态位、`readerStore.setTTSEnabled`                          | **无引擎调用**：`speechSynthesis` 全仓零引用  |
+| foliate `view.initTTS(granularity, highlight)` / `startMediaOverlay()` 接口         | 无任务队列接入（TTS 应为 `tasks.kind='tts'`） |
+| foliate `tts.js`：分句、SSML 产出、`ssml:ph`/`ssml:alphabet` 支持                   | `tts.js` **只产 SSML 不发声**，需外接引擎     |
+
+关键事实：foliate 的 TTS 模块是**文本准备层**（按 blockTags 分段、标注语言/读音、
+产出 SSML 文档），发声与播放控制完全在库外。所以"接 TTS"= 接一个语音引擎 +
+播放状态机 + 跟随高亮，不是打开一个开关。
+
+### 引擎选型（立项时再定）
+
+| 方案                                 | 优点                                             | 代价                                                         |
+| ------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------ |
+| 浏览器 `speechSynthesis`             | 零依赖、离线可用、桌面 webview 与 web 端同一 API | 音色依系统、中文效果参差、无 SSML 支持（需降级为纯文本分句） |
+| 云端 TTS（如 Azure/Google/国内厂商） | 音色好、支持 SSML（可直接喂 foliate 产出）       | 要网要钱、隐私（书内容外发）、需 token 管理                  |
+| 本地神经 TTS（如 Piper/onnx）        | 离线 + 音色可控                                  | 模型体积、Rust 侧推理集成、跨平台打包                        |
+
+**倾向**：先 `speechSynthesis` 打通链路（零依赖、两宿主同构），音色不满意再换引擎；
+引擎走 adapter 协议（与格式适配器同款），换引擎不改消费方。
+
+### 落点（立项时）
+
+1. `domain/tts/`：引擎 adapter 接口（`speak(text, opts)` / `pause` / `resume` / `stop` /
+   `voices()`），系统引擎先行。
+2. TTS 状态机（idle/reading/paused/error）走领域事件（§11.1 同形状），
+   UI 反馈归 UI 层，不引入全局广播中心。
+3. 播放位置 = `Locator`（epub-cfi），与阅读进度**分离存储**：TTS 位置不应覆盖
+   用户手动阅读位置（`device_progress` 已按设备分离，可复用）。
+4. 跟随高亮：foliate `initTTS` 的 highlight 回调 → overlayer 绘制，
+   与批注 overlayer 共存但不同 key 前缀。
+5. 长任务走 `tasks.kind='tts'`（§4.9 队列已就绪），失败可见。
+6. `capabilities.supportsTTS` 按格式声明：md/txt/epub 可，扫描版 PDF 不可。
+
+### 明确不做
+
+- 不做 TTS 音频缓存/预生成（体积与版权风险，按需实时合成）
+- 不做云端引擎的账号体系（单用户阶段 token 直配）
+- 不为 TTS 引入常驻后台进程（桌面离线秒开原则不变）
 
 ---
 
@@ -608,56 +659,56 @@ guidance 4.7 建议"进程内 facade 复用 interaction kernel 注册表"，其�
 
 ### A. 代码事实速查（本文引用）
 
-| 论断 | 出处 |
-| --- | --- |
-| Rust 侧 6 命令、无领域逻辑 | `crates/cozy-reader-tauri/src/lib.rs:34-41` |
-| 持久层直依赖 plugin-sql | `packages/database/src/core/database/manager.ts:1`、`core/execution/executor.ts:6` |
-| 进度双写 | `readerStore.ts:132,240,257`；`bookDataStore.ts:202` |
-| parseInt 反解 bookId | `readerStore.ts:662` |
-| books autoincrement + path unique | `packages/database/drizzle/books/schema.ts:25-26` |
-| storageType 含 cloud | `schema.ts:7` |
-| bookHash 死字段 | `apps/desktop/src/lib/reader/types.ts:440,535` |
-| 批注 externalId 兜底 / bare CFI | `commentConverter.ts:21,40-41` |
-| ReadingProgress grab-bag | `schema.ts:172-190` |
-| backendService 空类 / ipc 薄封装 | `backend/backendService.svelte.ts`（62B）、`backend/ipc.ts` |
-| adapter-static SPA | `apps/desktop/svelte.config.js` |
-| 持久化 adapter 抽象 | `utils/persistence/adapters/lazyStore.ts` |
-| Drizzle→Rust 迁移 codegen | `crates/cozy-database/src/db/books.rs` |
-| axum+WS+broadcast 骨架 | `crates/_cozy-chat/DESIGN.md` |
-| CI web/rust job | `TODO.md:158` |
-| 结构测试范式 | `apps/desktop/src/lib/interaction/remediationStructure.test.ts` |
-| 17 个 @tauri-apps 直依赖文件 | grep `@tauri-apps/`（排除 test），清单见 §8.2 类别 |
+| 论断                              | 出处                                                                               |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| Rust 侧 6 命令、无领域逻辑        | `crates/cozy-reader-tauri/src/lib.rs:34-41`                                        |
+| 持久层直依赖 plugin-sql           | `packages/database/src/core/database/manager.ts:1`、`core/execution/executor.ts:6` |
+| 进度双写                          | `readerStore.ts:132,240,257`；`bookDataStore.ts:202`                               |
+| parseInt 反解 bookId              | `readerStore.ts:662`                                                               |
+| books autoincrement + path unique | `packages/database/drizzle/books/schema.ts:25-26`                                  |
+| storageType 含 cloud              | `schema.ts:7`                                                                      |
+| bookHash 死字段                   | `apps/desktop/src/lib/reader/types.ts:440,535`                                     |
+| 批注 externalId 兜底 / bare CFI   | `commentConverter.ts:21,40-41`                                                     |
+| ReadingProgress grab-bag          | `schema.ts:172-190`                                                                |
+| backendService 空类 / ipc 薄封装  | `backend/backendService.svelte.ts`（62B）、`backend/ipc.ts`                        |
+| adapter-static SPA                | `apps/desktop/svelte.config.js`                                                    |
+| 持久化 adapter 抽象               | `utils/persistence/adapters/lazyStore.ts`                                          |
+| Drizzle→Rust 迁移 codegen         | `crates/cozy-database/src/db/books.rs`                                             |
+| axum+WS+broadcast 骨架            | `crates/_cozy-chat/DESIGN.md`                                                      |
+| CI web/rust job                   | `TODO.md:158`                                                                      |
+| 结构测试范式                      | `apps/desktop/src/lib/interaction/remediationStructure.test.ts`                    |
+| 17 个 @tauri-apps 直依赖文件      | grep `@tauri-apps/`（排除 test），清单见 §8.2 类别                                 |
 
 ### B. 生态核实快照（2026-12-05，crates.io / GitHub API）
 
-| 项目 | 版本 | 许可 | 状态 | 用途 |
-| --- | --- | --- | --- | --- |
-| ebook-rs | 0.21.0 | MIT | 2026-08-05 创建，4 个月 21 个 minor，19 stars，MSRV 1.88 | 格式解析候选（EPUB/MOBI/AZW3/KFX/FB2/CBZ/PDF）；**未编译验证**，README 功能矩阵为自述 |
-| rbook | 0.7.13 | Apache-2.0 | 9.4 万下载，2026-11-13 更新 | EPUB 解析候选（更稳，不含 MOBI/FB2/CBZ） |
-| epub | 2.1.6 | GPL-3.0 | 2026-11-01 更新 | 备选（API 偏旧，整文件读入）；与本仓库 GPL-3.0 兼容 |
-| mobi | 0.8.0 | MIT | 2022-12 后未更新，18 open issues | 不推荐（KF8 覆盖不足） |
-| fb2 | 0.4.4 | — | 2023-10 后未更新 | 不推荐 |
-| epubcfi | — | — | crates.io 无此 crate | CFI 纯算法若需 Rust 侧自写（核心不解析 DOM，仅不透明存储，见不变量 2） |
-| Servo | — | — | fragmentation RFC #22397 自 2019 open；2026-11 仍在修 multicol 相关 | 原生渲染路线不成熟的证据（§1.2） |
-| Blitz | — | — | README 自述 no-JS，无 JS 绑定 | foliate（纯 JS）无法运行其上（§1.2） |
-| foliate-js fork | — | MIT | srsng/foliate-js ahead 31 / behind 15，改动集中渲染层 | 渲染投入留客户端；核心不碰渲染 |
+| 项目            | 版本   | 许可       | 状态                                                                | 用途                                                                                  |
+| --------------- | ------ | ---------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| ebook-rs        | 0.21.0 | MIT        | 2026-08-05 创建，4 个月 21 个 minor，19 stars，MSRV 1.88            | 格式解析候选（EPUB/MOBI/AZW3/KFX/FB2/CBZ/PDF）；**未编译验证**，README 功能矩阵为自述 |
+| rbook           | 0.7.13 | Apache-2.0 | 9.4 万下载，2026-11-13 更新                                         | EPUB 解析候选（更稳，不含 MOBI/FB2/CBZ）                                              |
+| epub            | 2.1.6  | GPL-3.0    | 2026-11-01 更新                                                     | 备选（API 偏旧，整文件读入）；与本仓库 GPL-3.0 兼容                                   |
+| mobi            | 0.8.0  | MIT        | 2022-12 后未更新，18 open issues                                    | 不推荐（KF8 覆盖不足）                                                                |
+| fb2             | 0.4.4  | —          | 2023-10 后未更新                                                    | 不推荐                                                                                |
+| epubcfi         | —      | —          | crates.io 无此 crate                                                | CFI 纯算法若需 Rust 侧自写（核心不解析 DOM，仅不透明存储，见不变量 2）                |
+| Servo           | —      | —          | fragmentation RFC #22397 自 2019 open；2026-11 仍在修 multicol 相关 | 原生渲染路线不成熟的证据（§1.2）                                                      |
+| Blitz           | —      | —          | README 自述 no-JS，无 JS 绑定                                       | foliate（纯 JS）无法运行其上（§1.2）                                                  |
+| foliate-js fork | —      | MIT        | srsng/foliate-js ahead 31 / behind 15，改动集中渲染层               | 渲染投入留客户端；核心不碰渲染                                                        |
 
 ### C. 与 guidance 的对照
 
-| guidance 项 | 本文处理 |
-| --- | --- |
-| P0 4.1–4.3 | 阶段 0，原样继承，是一切前置 |
-| P1 4.4 事件 | 阶段 1 立 bus；§11.1 演进传输 |
+| guidance 项       | 本文处理                                                                      |
+| ----------------- | ----------------------------------------------------------------------------- |
+| P0 4.1–4.3        | 阶段 0，原样继承，是一切前置                                                  |
+| P1 4.4 事件       | 阶段 1 立 bus；§11.1 演进传输                                                 |
 | P1 4.5 格式适配器 | 客户端 FormatAdapter 不变；核心侧 formats/ 解析接管**推迟**（§6.5），两者正交 |
-| P1 4.6 FTS5 | 阶段 2 进核心 search.rs；桌面/服务端共享 |
-| P2 4.7 API 面 | §11.2 修订：端口即 API，kernel 留 UI |
-| P2 4.8 同步 | 阶段 3，§9 具体化（+DeviceId） |
-| P2 4.9 TTS/任务 | 阶段 2 tasks.rs + 阶段 4 TTS 管线 |
-| §五 不做清单 | 全部继承；§1.2 追加本文排除项 |
-| D1–D7 | 继承；D4/D7 被 D8/D13 修订（前提变化） |
+| P1 4.6 FTS5       | 阶段 2 进核心 search.rs；桌面/服务端共享                                      |
+| P2 4.7 API 面     | §11.2 修订：端口即 API，kernel 留 UI                                          |
+| P2 4.8 同步       | 阶段 3，§9 具体化（+DeviceId）                                                |
+| P2 4.9 TTS/任务   | 阶段 2 tasks.rs + 阶段 4 TTS 管线                                             |
+| §五 不做清单      | 全部继承；§1.2 追加本文排除项                                                 |
+| D1–D7             | 继承；D4/D7 被 D8/D13 修订（前提变化）                                        |
 
 ---
 
-*本文是目标架构设计，不是实施计划。每阶段启动前应以当时代码事实复核 §四，
+_本文是目标架构设计，不是实施计划。每阶段启动前应以当时代码事实复核 §四，
 并按 §十 验证纪律执行。接口示意非最终 API；D15 已定（sqlx 0.8，已在依赖树），
-格式解析 crate 推迟、要用再说（§6.5）。*
+格式解析 crate 推迟、要用再说（§6.5）。_

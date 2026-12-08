@@ -10,7 +10,8 @@ import {
     setPorts,
     createRemotePorts,
     subscribeRemoteEvents,
-    domainEvents
+    domainEvents,
+    getPortPreference
 } from '$lib/domain';
 import { isTauriHost } from '$lib/platform/host';
 import { preloadAssetConverter } from '$lib/platform/assetUrl';
@@ -55,7 +56,9 @@ export async function load({ params }) {
             await Promise.all([preloadAssetConverter(), preloadPlatformInfo()]);
             await initializeDatabases({ logger: databaseLogger });
             const usingCore = await useCorePortsIfAvailable();
-            console.log(`App initialized (domain ports: ${usingCore ? 'rust' : 'ts'})`);
+            console.log(
+                `App initialized (domain ports: ${usingCore ? 'rust' : 'ts'}, pref: ${getPortPreference()})`
+            );
         } else {
             // web：无本地数据库，端口指向服务端（在线-only）
             const config = getWebHostConfig();
