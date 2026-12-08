@@ -192,6 +192,60 @@ export const comments = sqliteTable(
 );
 
 /**
+ * 同步操作日志：add/update/delete 操作流，字段级 LWW，按 owner 分区。
+ * 不整本覆盖；定期 compaction 成 snapshot。
+ */
+export const syncOps = sqliteTable(
+    'sync_ops',
+    {
+        seq: integer('seq').primaryKey({ autoIncrement: true }),
+        ownerId: text('owner_id').notNull().default(LOCAL_OWNER),
+        /** 操作来源设备（每安装一个 uuid） */
+        device: text('device').notNull(),
+        /** 聚合类型：book | annotation | progress | settings */
+        aggregate: text('aggregate').notNull(),
+        /** 聚合身份（书 uuid 或批注 uuid） */
+        aggregateId: text('aggregate_id').notNull(),
+        op: text('op', { enum: ['add', 'update', 'delete'] }).notNull(),
+        /** 变更字段载荷（JSON）；delete 为 null */
+        payload: text('payload', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+        /** 操作发生时间（毫秒，LWW 比较用） */
+        ts: integer('ts').notNull()
+    },
+    (table) => [
+        check('sync_ops_op_check', sql.raw(`"sync_ops"."op" IN ('add', 'update', 'delete')`)),
+        check(
+            'sync_ops_payload_json_check',
+            sql`${table.payload} IS NULL OR json_valid(${table.payload})`
+        ),
+        index('idx_sync_ops_owner_seq').on(table.ownerId, table.seq),
+        index('idx_sync_ops_aggregate').on(table.aggregate, table.aggregateId),
+        index('idx_sync_ops_device').on(table.device)
+    ]
+);
+
+/**
+ * 每设备阅读位置：per-device lastLocator 与 global furthestLocator 分离，
+ * 不互相覆盖（多端各自读到哪，与全书最远进度是两件事）。
+ */
+export const deviceProgress = sqliteTable(
+    'device_progress',
+    {
+        ownerId: text('owner_id').notNull().default(LOCAL_OWNER),
+        bookId: integer('book_id')
+            .notNull()
+            .references(() => books.id, { onDelete: 'cascade' }),
+        device: text('device').notNull(),
+        locator: text('locator', { mode: 'json' }).$type<Locator | null>(),
+        updatedAt: integer('updated_at').notNull()
+    },
+    (table) => [
+        index('idx_device_progress_book').on(table.bookId),
+        index('idx_device_progress_owner_device').on(table.ownerId, table.device)
+    ]
+);
+
+/**
  * W3C Web Annotation 风格文本选择器，用于 CFI 失效后的重锚定。
  */
 export interface TextQuote {

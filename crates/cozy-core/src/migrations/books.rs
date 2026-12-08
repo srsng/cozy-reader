@@ -21,5 +21,12 @@ pub fn books_migrations() -> Vec<Migration> {
             Cow::Borrowed(include_str!("../../../../packages/database/drizzle/books/migrations/0001_identity_and_ownership.sql")),
             false,
         ),
+        Migration::new(
+            2,
+            Cow::Borrowed("sync_op_log"),
+            MigrationType::Simple,
+            Cow::Borrowed(include_str!("../../../../packages/database/drizzle/books/migrations/0002_sync_op_log.sql")),
+            false,
+        ),
     ]
 }

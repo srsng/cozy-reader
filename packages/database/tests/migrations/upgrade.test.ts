@@ -258,6 +258,79 @@ describe('books 迁移升级路径', () => {
         db.close();
     });
 
+    it('0002 新增 sync_ops 与 device_progress，保留既有数据', () => {
+        const db = freshDb();
+        applyMigration(db, loadMigration('0000_init_schema.sql'));
+        db.prepare('INSERT INTO books(path,title,format,storage_type) VALUES(?,?,?,?)').run(
+            '/a.epub',
+            'A',
+            'epub',
+            'filesystem'
+        );
+        applyMigration(db, loadMigration('0001_identity_and_ownership.sql'));
+        applyMigration(db, loadMigration('0002_sync_op_log.sql'));
+
+        expect(db.prepare('SELECT count(*) n FROM books').get()).toEqual({ n: 1 });
+        const tables = db
+            .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+            .all()
+            .map((t) => (t as { name: string }).name);
+        expect(tables).toContain('sync_ops');
+        expect(tables).toContain('device_progress');
+        expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+        db.close();
+    });
+
+    it('sync_ops seq 单调自增，op CHECK 拒绝非法值', () => {
+        const db = freshDb();
+        for (const f of [
+            '0000_init_schema.sql',
+            '0001_identity_and_ownership.sql',
+            '0002_sync_op_log.sql'
+        ]) {
+            applyMigration(db, loadMigration(f));
+        }
+        const insert = db.prepare(
+            'INSERT INTO sync_ops(device,aggregate,aggregate_id,op,payload,ts) VALUES(?,?,?,?,?,?)'
+        );
+        insert.run('d1', 'annotation', 'a1', 'add', '{}', 1);
+        insert.run('d1', 'annotation', 'a1', 'update', '{}', 2);
+        const seqs = db
+            .prepare('SELECT seq FROM sync_ops ORDER BY seq')
+            .all()
+            .map((r) => (r as { seq: number }).seq);
+        expect(seqs[1]).toBeGreaterThan(seqs[0]);
+
+        expect(() => insert.run('d1', 'annotation', 'a1', 'bogus', '{}', 3)).toThrow();
+        db.close();
+    });
+
+    it('device_progress 按设备分离，同书多设备互不覆盖', () => {
+        const db = freshDb();
+        for (const f of [
+            '0000_init_schema.sql',
+            '0001_identity_and_ownership.sql',
+            '0002_sync_op_log.sql'
+        ]) {
+            applyMigration(db, loadMigration(f));
+        }
+        db.prepare('INSERT INTO books(path,title,format,storage_type) VALUES(?,?,?,?)').run(
+            '/a.epub',
+            'A',
+            'epub',
+            'filesystem'
+        );
+        const insert = db.prepare(
+            'INSERT INTO device_progress(book_id,device,locator,updated_at) VALUES(?,?,?,?)'
+        );
+        insert.run(1, 'd1', JSON.stringify({ kind: 'epub-cfi', cfi: 'epubcfi(/6/4)' }), 1);
+        insert.run(1, 'd2', JSON.stringify({ kind: 'epub-cfi', cfi: 'epubcfi(/6/8)' }), 2);
+        expect(db.prepare('SELECT count(*) n FROM device_progress WHERE book_id=1').get()).toEqual({
+            n: 2
+        });
+        db.close();
+    });
+
     it('0001 重复应用会失败（迁移不可幂等，由 sqlx 版本表保证只应用一次）', () => {
         const db = freshDb();
         applyMigration(db, loadMigration('0000_init_schema.sql'));
