@@ -10,13 +10,12 @@
         BackgroundPosition
     } from '$lib/settings/background';
     import { getImageFullConfig, getOpacityForTheme } from '$lib/settings/background';
-    import { convertFileSrc } from '@tauri-apps/api/core';
+    import { assetUrl } from '$lib/platform/assetUrl';
     import { mode } from 'mode-watcher';
 
     // 图片 URL 转换
     export function convertToTauriUrl(filePath: string): string {
-        if (!filePath) return '';
-        return convertFileSrc(filePath);
+        return assetUrl(filePath);
     }
 
     // 生成背景样式对象

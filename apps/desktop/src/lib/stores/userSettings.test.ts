@@ -9,16 +9,6 @@ const storeSave = vi.fn();
 const storeGet = vi.fn();
 let userSettingsModule: UserSettingsModule;
 
-vi.mock('@tauri-apps/plugin-store', () => ({
-    LazyStore: vi.fn(function LazyStore() {
-        return {
-            get: storeGet,
-            set: storeSet,
-            save: storeSave
-        };
-    })
-}));
-
 vi.mock('mode-watcher', () => ({
     mode: { current: 'system' }
 }));
@@ -30,6 +20,13 @@ vi.mock('$lib/apis/platform', () => ({
 describe('user settings store', () => {
     beforeEach(async () => {
         vi.resetModules();
+        // 动态 import 不受 vi.mock 拦截，用工厂注入假 store
+        const { setLazyStoreFactory } = await import('$lib/utils/persistence/adapters/lazyStore');
+        setLazyStoreFactory(async () => ({
+            get: storeGet,
+            set: storeSet,
+            save: storeSave
+        }));
         vi.useRealTimers();
         storeGet.mockResolvedValue(null);
         storeSet.mockResolvedValue(undefined);
@@ -238,6 +235,13 @@ describe('legacy reader archiving', () => {
 
     beforeEach(async () => {
         vi.resetModules();
+        // 动态 import 不受 vi.mock 拦截，用工厂注入假 store
+        const { setLazyStoreFactory } = await import('$lib/utils/persistence/adapters/lazyStore');
+        setLazyStoreFactory(async () => ({
+            get: storeGet,
+            set: storeSet,
+            save: storeSave
+        }));
         vi.useRealTimers();
         disk = {};
         pending = {};

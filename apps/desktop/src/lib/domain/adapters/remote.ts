@@ -9,6 +9,7 @@ import type {
     BookQuery,
     DeviceId,
     FileSource,
+    BookImportMeta,
     LibraryPort,
     Locator,
     ProgressPort,
@@ -104,7 +105,7 @@ export class RemoteClient {
 export class RemoteLibraryPort implements LibraryPort {
     constructor(private client: RemoteClient) {}
 
-    async importBook(source: FileSource, meta?: { title?: string }): Promise<BookId> {
+    async importBook(source: FileSource, meta?: BookImportMeta): Promise<BookId> {
         if (source.kind !== 'local-path') {
             throw new Error('Remote adapter imports by server-side path only');
         }
@@ -112,7 +113,7 @@ export class RemoteLibraryPort implements LibraryPort {
         const uuid = await this.client.post<string>('/api/books', {
             path: source.path,
             title: meta?.title ?? name,
-            format: name.split('.').pop()?.toLowerCase() ?? ''
+            format: meta?.format ?? name.split('.').pop()?.toLowerCase() ?? ''
         });
         domainEvents.publish({ type: 'book_imported', bookId: uuid });
         return uuid;
@@ -137,6 +138,15 @@ export class RemoteLibraryPort implements LibraryPort {
     async removeBook(id: BookId): Promise<void> {
         await this.client.del<void>(`/api/books/${encodeURIComponent(id)}`);
         domainEvents.publish({ type: 'book_removed', bookId: id });
+    }
+
+    async uploadBookFile(id: BookId, file: File): Promise<void> {
+        // 上传前须置 cloud 策略（D12：本地优先，可选上云）
+        await this.updateBook(id, { uploadPolicy: 'cloud' });
+        await this.client.request<void>(`/api/books/${encodeURIComponent(id)}/file`, {
+            method: 'PUT',
+            body: await file.arrayBuffer()
+        });
     }
 
     async resolveFile(id: BookId): Promise<FileSource> {

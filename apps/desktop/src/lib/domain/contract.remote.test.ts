@@ -176,6 +176,29 @@ describe.skipIf(!binaryExists)('端口契约：远程适配器（真实服务端
         expect(hits.some((h) => h.bookId === id)).toBe(true);
     });
 
+    it('web 导入链路：入库 → 置 cloud → 上传 → 下载还原', async () => {
+        const id = await ports.library.importBook(
+            { kind: 'local-path', path: 'uploaded.epub' },
+            { title: 'Uploaded', format: 'epub' }
+        );
+        const bytes = new TextEncoder().encode('fake epub bytes');
+        const file = new File([bytes], 'uploaded.epub', { type: 'application/epub+zip' });
+        await ports.library.uploadBookFile(id, file);
+
+        const book = await ports.library.getBook(id);
+        expect(book?.uploadPolicy).toBe('cloud');
+        expect(book?.format).toBe('epub');
+        expect(book?.contentHash).toBeTruthy();
+
+        const source = await ports.library.resolveFile(id);
+        expect(source.kind).toBe('url');
+        if (source.kind === 'url') {
+            const res = await fetch(source.url);
+            expect(res.ok).toBe(true);
+            expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
+        }
+    });
+
     it('不存在的书抛错（detailed error）', async () => {
         await expect(ports.library.getBook('missing')).resolves.toBeNull();
         await expect(

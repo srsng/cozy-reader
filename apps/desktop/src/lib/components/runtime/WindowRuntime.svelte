@@ -1,12 +1,7 @@
 <script lang="ts" module>
     import { onMount } from 'svelte';
-    import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-    import { Window } from '@tauri-apps/api/window';
-    import {
-        restoreStateCurrent,
-        saveWindowState,
-        StateFlags
-    } from '@tauri-apps/plugin-window-state';
+    import type { UnlistenFn } from '@tauri-apps/api/event';
+    import { isTauriHost } from '$lib/platform/host';
     import {
         APP_STATE,
         setAppWindowDevtoolsAvailable,
@@ -20,10 +15,14 @@
     import { runCloseWithPendingFlush } from './windowCloseCoordinator';
 
     async function restoreAppWindowState() {
+        if (!isTauriHost()) return;
+        const { restoreStateCurrent, StateFlags } = await import('@tauri-apps/plugin-window-state');
         return restoreStateCurrent(StateFlags.ALL);
     }
 
     async function saveAppWindowState() {
+        if (!isTauriHost()) return;
+        const { saveWindowState, StateFlags } = await import('@tauri-apps/plugin-window-state');
         return saveWindowState(StateFlags.ALL);
     }
 </script>
@@ -32,7 +31,6 @@
     const userSettings = inject(USER_SETTINGS);
     const appState = inject(APP_STATE);
     const pendingPersistenceManager = inject(PENDING_PERSISTENCE_MANAGER);
-    const appWindow = new Window('main');
 
     function syncFullscreenContext() {
         const fullscreen = Boolean(document.fullscreenElement);
@@ -43,8 +41,29 @@
         let disposed = false;
         let unlistenCloseRequested: UnlistenFn | undefined;
 
+        // web 端无原生窗口：只做全屏上下文同步 + 离开前 flush
+        if (!isTauriHost()) {
+            syncFullscreenContext();
+            document.addEventListener('fullscreenchange', syncFullscreenContext);
+            const flushOnLeave = () => {
+                void pendingPersistenceManager.flushAll('app-close').catch((error) => {
+                    console.error('Failed to flush pending data before unload:', error);
+                });
+            };
+            window.addEventListener('beforeunload', flushOnLeave);
+            return () => {
+                document.removeEventListener('fullscreenchange', syncFullscreenContext);
+                window.removeEventListener('beforeunload', flushOnLeave);
+            };
+        }
+
+        let appWindow: import('@tauri-apps/api/window').Window;
+        void (async () => {
+            const { Window } = await import('@tauri-apps/api/window');
+            appWindow = new Window('main');
+            await appWindow.setAlwaysOnTop($userSettings.base.alwaysOnTop);
+        })();
         void restoreAppWindowState();
-        void appWindow.setAlwaysOnTop($userSettings.base.alwaysOnTop);
         void devtoolsAvailable()
             .then((canOpenDevtools) => {
                 setAppWindowDevtoolsAvailable(appState, canOpenDevtools);
@@ -111,9 +130,12 @@
         }
 
         function registerCloseListener() {
-            listen('tauri://close-requested', () => handleCloseRequested(), {
-                target: { kind: 'Window', label: 'main' }
-            })
+            void import('@tauri-apps/api/event')
+                .then(({ listen }) =>
+                    listen('tauri://close-requested', () => handleCloseRequested(), {
+                        target: { kind: 'Window', label: 'main' }
+                    })
+                )
                 .then((unlisten) => {
                     if (disposed) {
                         unlisten();

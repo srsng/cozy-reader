@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { convertFileSrc } from '@tauri-apps/api/core';
+    import { assetUrl } from '$lib/platform/assetUrl';
     import { resolveMarkdownImageSource, shouldUseTauriAssetProtocol } from './image-utils';
 
     interface Props {
@@ -14,7 +14,7 @@
     const imgSrc = $derived.by(() => {
         const src = resolveMarkdownImageSource(href, mdSrcPath);
 
-        return shouldUseTauriAssetProtocol(src) ? convertFileSrc(src) : src;
+        return shouldUseTauriAssetProtocol(src) ? assetUrl(src) : src;
     });
 </script>
 

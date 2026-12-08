@@ -3,27 +3,26 @@
     import { applyFourColorsHue, initializeTheme } from '$lib/theme/themeUtils';
     import { USER_SETTINGS } from '$lib/stores/userSettings';
     import { inject } from '$lib/utils/context';
-    import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-    import { type Effects, type Theme as WindowTheme } from '@tauri-apps/api/window';
+    import type { Theme as WindowTheme } from '@tauri-apps/api/window';
+    import { isTauriHost } from '$lib/platform/host';
     import { mode, ModeWatcher } from 'mode-watcher';
     import type { AppThemeEffects } from '$lib/settings/Theme';
-    import { toEffects } from './windowEffects';
+    import { loadEffects } from './windowEffects';
     import { APP_STATE } from '$lib/stores/appState';
 </script>
 
 <script lang="ts">
     const userSettings = inject(USER_SETTINGS);
     const appState = inject(APP_STATE);
-    const w = getCurrentWebviewWindow();
-
-    async function setEffects(effects: Effects) {
-        return w.setEffects(effects);
-    }
-
+    // web 端无原生窗口特效，相关操作 no-op
     async function applyWindowEffect(effect: AppThemeEffects): Promise<void> {
+        if (!isTauriHost()) return;
+        const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+        const w = getCurrentWebviewWindow();
         await w.clearEffects();
         if (effect === 'none') return;
-        await setEffects({ effects: toEffects[effect] });
+        const toEffects = await loadEffects();
+        await w.setEffects({ effects: toEffects[effect] });
     }
 
     function canUseEffect(effect: AppThemeEffects): boolean {
@@ -43,10 +42,14 @@
     $effect(() => {
         // 使用 mode.current 变化触发
         mode.current;
-        w.theme().then((theme) => {
-            if (mode.current !== theme) {
-                w.setTheme(mode.current as WindowTheme);
-            }
+        if (!isTauriHost()) return;
+        void import('@tauri-apps/api/webviewWindow').then(({ getCurrentWebviewWindow }) => {
+            const w = getCurrentWebviewWindow();
+            void w.theme().then((theme) => {
+                if (mode.current !== theme) {
+                    void w.setTheme(mode.current as WindowTheme);
+                }
+            });
         });
     });
 
@@ -69,8 +72,14 @@
         // 初始化 app web主题
         initializeTheme($userSettings.theme.type, $userSettings.theme.data);
 
-        // 初始化窗口 theme
-        w.setTheme(mode.current as WindowTheme).catch((e) => console.error(e));
+        // 初始化窗口 theme（web 端无原生窗口）
+        if (isTauriHost()) {
+            void import('@tauri-apps/api/webviewWindow').then(({ getCurrentWebviewWindow }) =>
+                getCurrentWebviewWindow()
+                    .setTheme(mode.current as WindowTheme)
+                    .catch((e) => console.error(e))
+            );
+        }
     });
 </script>
 

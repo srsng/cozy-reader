@@ -5,6 +5,7 @@ import type {
     AggregateSnapshot,
     Book,
     BookId,
+    BookImportMeta,
     BookPatch,
     BookQuery,
     DeviceId,
@@ -20,7 +21,9 @@ import type {
 export * from './types';
 
 export interface LibraryPort {
-    importBook(source: FileSource, meta?: { title?: string }): Promise<BookId>;
+    importBook(source: FileSource, meta?: BookImportMeta): Promise<BookId>;
+    /** 上传书文件到服务端（web 导入用）；本地宿主无服务端时抛错 */
+    uploadBookFile(id: BookId, file: File): Promise<void>;
     listBooks(query?: BookQuery): Promise<Book[]>;
     getBook(id: BookId): Promise<Book | null>;
     getBookByPath(path: string): Promise<Book | null>;

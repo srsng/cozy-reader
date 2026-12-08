@@ -1,9 +1,9 @@
-import { convertFileSrc } from '@tauri-apps/api/core';
 import type { Book } from '@cozy-reader/database';
 import type { BookDoc } from '../types';
 import type { FileSource } from '$lib/domain/ports';
 import { DocumentLoader } from '../document';
 import { exists, getFileInfo } from '../../apis/fs';
+import { resolveAssetUrl } from '$lib/platform/assetUrl';
 
 /**
  * DocumentService - 文档加载服务
@@ -23,7 +23,7 @@ export class DocumentService {
                 throw new Error(`Book file not found: ${source.path}`);
             }
             const fileInfo = await getFileInfo(source.path);
-            const fileUrl = convertFileSrc(source.path);
+            const fileUrl = await resolveAssetUrl(source.path);
             const response = await fetch(fileUrl);
             if (!response.ok) {
                 throw new Error(`Failed to load book file: ${response.statusText}`);

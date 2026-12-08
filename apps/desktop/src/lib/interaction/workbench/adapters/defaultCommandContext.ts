@@ -7,8 +7,7 @@ import type { AppState } from '$lib/state/app-state';
 import type { Writable } from 'svelte/store';
 import type { AppShellCommandActions, CommandContext } from '$lib/interaction/contributions';
 import type { ContextKeyService } from '$lib/interaction/kernel/context';
-import { UserAttentionType, Window } from '@tauri-apps/api/window';
-import { restoreStateCurrent, saveWindowState, StateFlags } from '@tauri-apps/plugin-window-state';
+import { isTauriHost } from '$lib/platform/host';
 import { openMainWindowDevtools } from '$lib/apis/devtools';
 
 type CreateDefaultCommandContextOptions = {
@@ -19,12 +18,23 @@ type CreateDefaultCommandContextOptions = {
 
 /** 恢复主窗口状态。 */
 async function restoreAppWindowState() {
+    if (!isTauriHost()) return;
+    const { restoreStateCurrent, StateFlags } = await import('@tauri-apps/plugin-window-state');
     return restoreStateCurrent(StateFlags.ALL);
 }
 
 /** 保存主窗口状态。 */
 async function saveAppWindowState() {
+    if (!isTauriHost()) return;
+    const { saveWindowState, StateFlags } = await import('@tauri-apps/plugin-window-state');
     return saveWindowState(StateFlags.ALL);
+}
+
+/** 桌面窗口句柄；web 端无原生窗口，动作降级为 no-op。 */
+async function mainWindow() {
+    if (!isTauriHost()) return null;
+    const { Window } = await import('@tauri-apps/api/window');
+    return new Window('main');
 }
 
 /** 基于 AppState store 装配 app-shell ephemeral UI 窄端口。 */
@@ -53,8 +63,6 @@ export function createDefaultCommandContext({
     contextKeys,
     userSettings
 }: CreateDefaultCommandContextOptions): CommandContext {
-    const appWindow = new Window('main');
-
     return {
         appShell: createAppShellCommandActions(appState),
         contextKeys,
@@ -67,19 +75,31 @@ export function createDefaultCommandContext({
         },
         settings: createSettingsCommandPort({ userSettings }),
         window: {
-            close: () => appWindow.close(),
-            maximize: () => appWindow.toggleMaximize(),
-            minimize: () => appWindow.minimize(),
+            close: async () => {
+                await (await mainWindow())?.close();
+            },
+            maximize: async () => {
+                await (await mainWindow())?.toggleMaximize();
+            },
+            minimize: async () => {
+                await (await mainWindow())?.minimize();
+            },
             refresh: async () => {
                 await saveUserSettingsManually(userSettings);
                 await saveAppWindowState();
                 window.location.reload();
             },
-            requestUserAttention: () =>
-                appWindow.requestUserAttention(UserAttentionType.Informational),
+            requestUserAttention: async () => {
+                const w = await mainWindow();
+                if (!w) return;
+                const { UserAttentionType } = await import('@tauri-apps/api/window');
+                await w.requestUserAttention(UserAttentionType.Informational);
+            },
             restoreState: restoreAppWindowState,
             saveState: saveAppWindowState,
-            setAlwaysOnTop: (value: boolean) => appWindow.setAlwaysOnTop(value),
+            setAlwaysOnTop: async (value: boolean) => {
+                await (await mainWindow())?.setAlwaysOnTop(value);
+            },
             toggleDevtools: openMainWindowDevtools,
             toggleFullscreen: async () => {
                 if (document.fullscreenElement) {

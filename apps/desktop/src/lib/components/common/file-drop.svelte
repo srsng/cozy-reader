@@ -1,8 +1,9 @@
 <script lang="ts" module>
-    import { webview } from '@tauri-apps/api';
     import { onDestroy } from 'svelte';
     import type { Snippet } from 'svelte';
     import type { Event } from '@tauri-apps/api/event';
+    import type { webview } from '@tauri-apps/api';
+    import { isTauriHost } from '$lib/platform/host';
     import { fade } from 'svelte/transition';
     import { Upload } from 'lucide-svelte';
 
@@ -133,11 +134,13 @@
         }
     }
 
-    // 初始化拖放监听
-    const current_webview = webview.getCurrentWebview();
-    const dragDropUnsubscribe = current_webview.onDragDropEvent(async (event) => {
-        handleDragEvent(event);
-    });
+    // 初始化拖放监听：桌面用 Tauri 原生拖放（有真实路径）；
+    // web 端浏览器拖放只给 File 对象，路径语义不适用，此处不注册。
+    const dragDropUnsubscribe = isTauriHost()
+        ? import('@tauri-apps/api/webview').then(({ getCurrentWebview }) =>
+              getCurrentWebview().onDragDropEvent((event) => handleDragEvent(event))
+          )
+        : Promise.resolve(() => {});
 
     // 清理资源
     onDestroy(async () => {

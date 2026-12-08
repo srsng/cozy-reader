@@ -1,11 +1,12 @@
 <script lang="ts" module>
-    import { confirm } from '@tauri-apps/plugin-dialog';
     import FileDrop from '$lib/components/common/file-drop.svelte';
     import BookThumbnail from '$components/reader/common/BookThumbnail.svelte';
     import { Button } from '$ui/button';
     import { Plus, BookOpen, FileText, Upload } from 'lucide-svelte';
     import { SUPPORTED_BOOK_FORMATS, type Book } from '@cozy-reader/database';
     import { getPorts } from '$lib/domain';
+    import { confirmDialog, pickFiles } from '$lib/platform/dialog';
+    import { isTauriHost } from '$lib/platform/host';
     import { toast } from 'svelte-sonner';
     import { slide, fade } from 'svelte/transition';
     import { goHome, goReadBook, goReaderBatchAddPaths } from '$lib/utils/route.svelte.js';
@@ -14,7 +15,6 @@
     import { inject } from '$lib/utils/context';
     import { formatDateWithLangCode } from '$lib/utils/date';
     import { bookImportService } from '$lib/reader/services/BookImportService';
-    import { open } from '@tauri-apps/plugin-dialog';
 </script>
 
 <script lang="ts">
@@ -40,7 +40,39 @@
 
     const booksPromise = loadBooks();
 
+    /** web 导入：File → 服务端入库 → 上传文件（服务端持有副本） */
+    async function importBookFromFile(file: File) {
+        const ports = getPorts();
+        const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+        const id = await ports.library.importBook(
+            { kind: 'local-path', path: file.name },
+            { title: file.name.replace(/\.[^.]+$/, ''), format: ext }
+        );
+        await ports.library.uploadBookFile(id, file);
+    }
+
     async function handleAddBook() {
+        // web 端无文件系统路径：选 File 后上传到服务端再入库
+        if (!isTauriHost()) {
+            const files = await pickFiles(
+                supportedBookExtensions.map((e) => `.${e}`).join(','),
+                false
+            );
+            const file = files[0];
+            if (!file) return;
+            try {
+                await importBookFromFile(file);
+                toast.success('书籍添加成功');
+            } catch (error) {
+                toast.error('添加书籍失败', {
+                    description: error instanceof Error ? error.message : String(error)
+                });
+            }
+            await refreshBooks();
+            return;
+        }
+
+        const { open } = await import('@tauri-apps/plugin-dialog');
         const selected = await open({
             multiple: false,
             filters: [
@@ -69,7 +101,7 @@
     }
 
     async function handleDeleteBook(book: Book) {
-        if (await confirm(`确定要删除书籍 "${book.title}" 吗？`)) {
+        if (await confirmDialog(`确定要删除书籍 "${book.title}" 吗？`)) {
             try {
                 await getPorts().library.removeBook(book.uuid);
                 toast.success('书籍删除成功');

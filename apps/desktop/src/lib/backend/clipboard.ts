@@ -1,6 +1,22 @@
 // from gitbulter
-import { writeText, readText } from '@tauri-apps/plugin-clipboard-manager';
 import { toast } from 'svelte-sonner';
+import { isTauriHost } from '$lib/platform/host';
+
+async function writeText(text: string): Promise<void> {
+    if (isTauriHost()) {
+        const { writeText: write } = await import('@tauri-apps/plugin-clipboard-manager');
+        return write(text);
+    }
+    await navigator.clipboard.writeText(text);
+}
+
+async function readText(): Promise<string> {
+    if (isTauriHost()) {
+        const { readText: read } = await import('@tauri-apps/plugin-clipboard-manager');
+        return read();
+    }
+    return navigator.clipboard.readText();
+}
 
 /**
  * Copy the provided text into the the system clipboard. Upon completion, a toast will be displayed which contains

@@ -15,6 +15,7 @@ import type {
     BookQuery,
     DeviceId,
     FileSource,
+    BookImportMeta,
     LibraryPort,
     Locator,
     ProgressPort,
@@ -45,7 +46,7 @@ async function resolveBookRow(id: BookId): Promise<Book> {
  * 文件解析/元数据提取仍走 foliate（BookImportService），此处只管库记录。
  */
 export class LocalLibraryPort implements LibraryPort {
-    async importBook(source: FileSource, meta?: { title?: string }): Promise<BookId> {
+    async importBook(source: FileSource, meta?: BookImportMeta): Promise<BookId> {
         if (source.kind !== 'local-path') {
             throw new Error('Local adapter only supports local-path import');
         }
@@ -78,6 +79,10 @@ export class LocalLibraryPort implements LibraryPort {
         const book = await resolveBookRow(id);
         unwrap(await BookService.softDelete(book.id), `Remove book ${id}`);
         domainEvents.publish({ type: 'book_removed', bookId: id });
+    }
+
+    async uploadBookFile(_id: BookId, _file: File): Promise<void> {
+        throw new Error('Book file upload requires a server; not available on this host');
     }
 
     async resolveFile(id: BookId): Promise<FileSource> {

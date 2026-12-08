@@ -10,6 +10,7 @@ import type {
     BookQuery,
     DeviceId,
     FileSource,
+    BookImportMeta,
     LibraryPort,
     Locator,
     ProgressPort,
@@ -29,7 +30,7 @@ import type { CommentPatch } from '../generated/CommentPatch';
  * 事件仍由进程内 bus 发出；阶段 2 后期改由核心经 channel 推送。
  */
 export class CoreLibraryPort implements LibraryPort {
-    async importBook(source: FileSource, meta?: { title?: string }): Promise<BookId> {
+    async importBook(source: FileSource, meta?: BookImportMeta): Promise<BookId> {
         if (source.kind !== 'local-path') {
             throw new Error('Core adapter only supports local-path import');
         }
@@ -38,7 +39,7 @@ export class CoreLibraryPort implements LibraryPort {
         const uuid = await invoke<string>('core_import_book', {
             path: source.path,
             title: meta?.title ?? name,
-            format: ext
+            format: meta?.format ?? ext
         });
         domainEvents.publish({ type: 'book_imported', bookId: uuid });
         return uuid;
@@ -63,6 +64,10 @@ export class CoreLibraryPort implements LibraryPort {
     async removeBook(id: BookId): Promise<void> {
         await invoke<void>('core_remove_book', { uuid: id });
         domainEvents.publish({ type: 'book_removed', bookId: id });
+    }
+
+    async uploadBookFile(_id: BookId, _file: File): Promise<void> {
+        throw new Error('Book file upload requires a server; not available on this host');
     }
 
     async resolveFile(id: BookId): Promise<FileSource> {

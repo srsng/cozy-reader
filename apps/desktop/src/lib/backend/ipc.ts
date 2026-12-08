@@ -2,9 +2,8 @@
 
 import { Code } from '$lib/error/knownErrors';
 import { isReduxError } from '$lib/state/reduxError';
-import { invoke as invokeTauri } from '@tauri-apps/api/core';
-import { listen as listenTauri } from '@tauri-apps/api/event';
 import type { EventCallback, EventName } from '@tauri-apps/api/event';
+import { isTauriHost } from '$lib/platform/host';
 
 type ServerResonse<T> =
     | {
@@ -43,6 +42,10 @@ export function getUserErrorCode(error: unknown): Code | undefined {
 }
 
 export async function invoke<T>(command: string, params: Record<string, unknown> = {}): Promise<T> {
+    // web 端无 Tauri IPC：明确报错而非静默挂起，调用方应走远程端口
+    if (!isTauriHost()) {
+        throw new Error(`Tauri command "${command}" unavailable in web host; use remote ports`);
+    }
     // This commented out code can be used to delay/reject an api call
     // return new Promise<T>((resolve, reject) => {
     // 	if (command.startsWith('apply')) {
@@ -59,6 +62,7 @@ export async function invoke<T>(command: string, params: Record<string, unknown>
     // });
 
     try {
+        const { invoke: invokeTauri } = await import('@tauri-apps/api/core');
         return await invokeTauri<T>(command, params);
     } catch (error: unknown) {
         if (isReduxError(error)) {
@@ -71,7 +75,13 @@ export async function invoke<T>(command: string, params: Record<string, unknown>
 let webListener: WebListener | undefined;
 
 export function listen<T>(event: EventName, handle: EventCallback<T>) {
-    const unlisten = listenTauri(event, handle);
+    // web 端无 Tauri 事件；返回 no-op 卸载函数
+    if (!isTauriHost()) {
+        return async () => {};
+    }
+    const unlisten = import('@tauri-apps/api/event').then(({ listen: listenTauri }) =>
+        listenTauri(event, handle)
+    );
     return async () => await unlisten.then((unlistenFn) => unlistenFn());
 }
 

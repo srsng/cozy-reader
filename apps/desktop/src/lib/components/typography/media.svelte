@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { convertFileSrc } from '@tauri-apps/api/core';
+    import { assetUrl } from '$lib/platform/assetUrl';
     import { resolveMarkdownImageSource, shouldUseTauriAssetProtocol } from './image-utils';
     import { parseAttributes, stripMediaAutoplay } from './html-utils';
 
@@ -30,11 +30,8 @@
 
         const resolve = (href: string) => {
             const resolved = resolveMarkdownImageSource(href, mdSrcPath);
-            // SSR（测试/预渲染）无 Tauri internals，退回已解析路径
-            const canConvert = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-            return shouldUseTauriAssetProtocol(resolved) && canConvert
-                ? convertFileSrc(resolved)
-                : resolved;
+            // SSR/web 无 Tauri internals，assetUrl 退回已解析路径
+            return shouldUseTauriAssetProtocol(resolved) ? assetUrl(resolved) : resolved;
         };
 
         const posterAttribute = get('poster');

@@ -5,6 +5,8 @@ export * from './ports';
 export { DomainEventBus, domainEvents } from './events/bus';
 export { createLocalPorts, getDeviceId } from './adapters/local';
 export { createCorePorts, isCoreAvailable } from './adapters/core';
+export { createRemotePorts, RemoteClient } from './adapters/remote';
+export type { RemoteConfig } from './adapters/remote';
 
 let portsInstance: DomainPorts | null = null;
 

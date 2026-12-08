@@ -24,6 +24,12 @@ export type FileSource =
 export type BookPatch = BookUpdate;
 export type BookQuery = BookQueryOptions;
 
+/** 导入元信息：格式在导入时确定（format 不可更新） */
+export interface BookImportMeta {
+    title?: string;
+    format?: string;
+}
+
 /** 进度状态：locator 为真相，其余派生展示 */
 export interface ProgressState {
     locator: Locator | null;

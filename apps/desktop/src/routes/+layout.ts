@@ -5,7 +5,11 @@
 import { Tauri } from '$lib/backend/tauri.js';
 import { databaseLogger } from '$lib/backend/databaseLogger.js';
 import { initializeDatabases } from '@cozy-reader/database';
-import { useCorePortsIfAvailable } from '$lib/domain';
+import { useCorePortsIfAvailable, setPorts, createRemotePorts } from '$lib/domain';
+import { isTauriHost } from '$lib/platform/host';
+import { preloadAssetConverter } from '$lib/platform/assetUrl';
+import { preloadPlatformInfo } from '$lib/apis/platform';
+import { getWebHostConfig } from '$lib/platform/webHostConfig';
 
 import type { UserSettings } from '$lib/settings/index';
 import { loadUserSettings } from '$lib/stores/userSettings';
@@ -40,11 +44,23 @@ export async function load({ params }) {
     const appState = initAppState(initialAppState);
 
     try {
-        // 初始化数据库（包含一致性检查）
-        await initializeDatabases({ logger: databaseLogger });
-        // Rust 核心可用则切换端口实现；不可用保持本地 TS 适配器（离线优先）
-        const usingCore = await useCorePortsIfAvailable();
-        console.log(`App initialized in +layout.ts (domain ports: ${usingCore ? 'rust' : 'ts'})`);
+        if (isTauriHost()) {
+            // 桌面：初始化本地数据库，Rust 核心可用则切换（不可用回退 TS 适配器）
+            await Promise.all([preloadAssetConverter(), preloadPlatformInfo()]);
+            await initializeDatabases({ logger: databaseLogger });
+            const usingCore = await useCorePortsIfAvailable();
+            console.log(`App initialized (domain ports: ${usingCore ? 'rust' : 'ts'})`);
+        } else {
+            // web：无本地数据库，端口指向服务端（在线-only）
+            const config = getWebHostConfig();
+            if (!config) {
+                throw new Error(
+                    'web 端需要配置服务端地址（VITE_COZY_SERVER_URL 或 localStorage cozy-reader:server-url）'
+                );
+            }
+            setPorts(createRemotePorts(config));
+            console.log(`App initialized (domain ports: remote ${config.baseUrl})`);
+        }
     } catch (error) {
         console.error('Failed to init App:', error);
         throw error;
