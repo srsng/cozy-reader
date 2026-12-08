@@ -1,87 +1,77 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import type { Book } from '@cozy-reader/database';
 import type { BookDoc } from '../types';
+import type { FileSource } from '$lib/domain/ports';
 import { DocumentLoader } from '../document';
 import { exists, getFileInfo } from '../../apis/fs';
 
 /**
  * DocumentService - 文档加载服务
- * 封装文件加载逻辑，处理 Tauri 文件系统访问
+ * 按 FileSource 三 kind 分发，最终都汇入 DocumentLoader(file).open()。
+ * web 端只是 local-path 换成 url，其余代码不动。
  */
 export class DocumentService {
     /**
-     * 从文件路径加载书籍内容
-     * 文件解析策略（按优先级）：
-     * 1. 本地文件系统路径
-     * 2. 临时文件路径（未保存到库）
-     * 3. 远程 URL（HTTP/HTTPS）
+     * 将 FileSource 解析为 File 对象（整文件，无流式）。
+     */
+    async resolveFile(source: FileSource): Promise<File> {
+        if (source.kind === 'file') return source.file;
+
+        if (source.kind === 'local-path') {
+            const fileExists = await exists({ path: source.path });
+            if (!fileExists) {
+                throw new Error(`Book file not found: ${source.path}`);
+            }
+            const fileInfo = await getFileInfo(source.path);
+            const fileUrl = convertFileSrc(source.path);
+            const response = await fetch(fileUrl);
+            if (!response.ok) {
+                throw new Error(`Failed to load book file: ${response.statusText}`);
+            }
+            const blob = await response.blob();
+            return new File([blob], source.path.split(/[\\/]/).pop() || 'book', {
+                type: fileInfo.mime_type || 'application/octet-stream'
+            });
+        }
+
+        // url：web/桌面连服务端，整文件 GET
+        const response = await fetch(source.url);
+        if (!response.ok) {
+            throw new Error(`Failed to load book file: ${response.statusText}`);
+        }
+        const blob = await response.blob();
+        const name = source.url.split(/[\\/]/).pop()?.split('?')[0] || 'book';
+        return new File([blob], name, {
+            type: blob.type || 'application/octet-stream'
+        });
+    }
+
+    /**
+     * 从 FileSource 加载书籍内容
+     */
+    async loadBookSource(source: FileSource): Promise<BookDoc> {
+        const file = await this.resolveFile(source);
+        const loader = new DocumentLoader(file);
+        const { book: bookDoc } = await loader.open();
+        return bookDoc;
+    }
+
+    /**
+     * 从书籍记录加载内容（本地路径）
      */
     async loadBookContent(book: Book): Promise<BookDoc> {
         if (!book.path) {
             throw new Error('Book path is required');
         }
-
-        // 检查文件是否存在
-        const fileExists = await exists({ path: book.path });
-        if (!fileExists) {
-            throw new Error(`Book file not found: ${book.path}`);
-        }
-
-        // 获取文件信息
-        const fileInfo = await getFileInfo(book.path);
-
-        // 转换文件路径为可访问的 URL
-        const fileUrl = convertFileSrc(book.path);
-
-        // 获取文件内容
-        const response = await fetch(fileUrl);
-        if (!response.ok) {
-            throw new Error(`Failed to load book file: ${response.statusText}`);
-        }
-
-        const blob = await response.blob();
-        const file = new File([blob], book.path.split(/[\\/]/).pop() || 'book', {
-            type: fileInfo.mime_type || 'application/octet-stream'
-        });
-
-        // 使用 DocumentLoader 解析
-        const loader = new DocumentLoader(file);
-        const { book: bookDoc } = await loader.open();
-
-        return bookDoc;
+        return this.loadBookSource({ kind: 'local-path', path: book.path });
     }
 
     /**
      * 从文件路径或 File 对象导入书籍
      */
     async importBook(file: File | string): Promise<BookDoc> {
-        let fileObj: File;
-
-        if (typeof file === 'string') {
-            // 从路径加载
-            const fileUrl = convertFileSrc(file);
-            const response = await fetch(fileUrl);
-            if (!response.ok) {
-                throw new Error(`Failed to load file: ${response.statusText}`);
-            }
-            const blob = await response.blob();
-            fileObj = new File([blob], file.split(/[\\/]/).pop() || 'book', {
-                type: blob.type || 'application/octet-stream'
-            });
-        } else {
-            fileObj = file;
-        }
-
-        // TXT 文件需要先转换为 EPUB（TODO: 后续实现转换逻辑）
-        if (fileObj.name.endsWith('.txt')) {
-            // 暂时直接使用 DocumentLoader，后续可以实现转换
-            // const txt2epub = new TxtToEpubConverter();
-            // ({ file: fileObj } = await txt2epub.convert({ file: fileObj }));
-        }
-
-        const loader = new DocumentLoader(fileObj);
-        const { book: bookDoc } = await loader.open();
-
-        return bookDoc;
+        const source: FileSource =
+            typeof file === 'string' ? { kind: 'local-path', path: file } : { kind: 'file', file };
+        return this.loadBookSource(source);
     }
 }

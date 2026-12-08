@@ -165,6 +165,15 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
         return BookService.getInstance().getByPath(path);
     }
 
+    /**
+     * 根据 uuid 获取书籍（静态方法）
+     * @param uuid 书籍稳定身份
+     * @returns 书籍记录或 null
+     */
+    static async getByUuid(uuid: string): Promise<DatabaseResult<Book | null>> {
+        return BookService.getInstance().getByUuid(uuid);
+    }
+
     // /**
     //  * 更新阅读进度（静态方法）
     //  * @param id 书籍 ID
@@ -413,6 +422,37 @@ export class BookService extends BaseService<Book, NewBook, BookUpdate, BookQuer
                 [path],
                 {
                     operationName: 'BookService.getByPath'
+                }
+            );
+
+            if (result.length === 0) {
+                return { success: true, data: null };
+            }
+
+            const data = this.deserializeRecordJsonFields(result[0]);
+            return { success: true, data };
+        } catch (error) {
+            return BaseService.handleError(error, this.config.databaseName);
+        }
+    }
+
+    /**
+     * 根据 uuid 获取书籍
+     * @param uuid 书籍稳定身份
+     * @returns 书籍记录或 null
+     */
+    async getByUuid(uuid: string): Promise<DatabaseResult<Book | null>> {
+        try {
+            const db = await BaseService.getDatabase(this.config.databaseName);
+            const softDeleteCondition = this.buildSoftDeleteWhere(false);
+
+            const result = await executeSelect<Record<string, unknown>[]>(
+                db,
+                this.config.databaseName,
+                `SELECT * FROM ${this.config.tableName} WHERE uuid = ? AND ${softDeleteCondition}`,
+                [uuid],
+                {
+                    operationName: 'BookService.getByUuid'
                 }
             );
 
