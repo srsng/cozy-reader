@@ -4,16 +4,21 @@ import type { BookConfig, PageInfo, TimeInfo, TOCItem } from '../types';
 import type { ReaderSettings } from '../settings';
 
 const mocks = vi.hoisted(() => ({
-    bookServiceUpdate: vi.fn(),
-    bookServiceGetById: vi.fn(),
+    updateBook: vi.fn(),
+    commitProgress: vi.fn(),
+    getProgress: vi.fn(),
+    getBookSettings: vi.fn(),
+    setBookSettings: vi.fn(),
     loadBookContent: vi.fn()
 }));
 
-vi.mock('@cozy-reader/database', () => ({
-    BookService: {
-        update: mocks.bookServiceUpdate,
-        getById: mocks.bookServiceGetById
-    }
+vi.mock('$lib/domain', () => ({
+    getPorts: () => ({
+        library: { updateBook: mocks.updateBook },
+        progress: { commitProgress: mocks.commitProgress, getProgress: mocks.getProgress },
+        settings: { getBookSettings: mocks.getBookSettings, setBookSettings: mocks.setBookSettings }
+    }),
+    getDeviceId: () => 'test-device'
 }));
 
 vi.mock('../services/DocumentService', () => ({
@@ -65,14 +70,6 @@ function createBook(id: number): Book {
         updatedAt: 1,
         deletedAt: null
     } as Book;
-}
-
-function databaseSuccess<T>(data: T) {
-    return { success: true, data };
-}
-
-function databaseFailure(error: string) {
-    return { success: false, error };
 }
 
 function createConfig(overrides: Partial<BookConfig> = {}): BookConfig {
@@ -141,10 +138,16 @@ describe('readerStore pending persistence sources', () => {
         vi.resetModules();
         vi.useFakeTimers();
         vi.setSystemTime(now);
-        mocks.bookServiceUpdate.mockReset();
-        mocks.bookServiceUpdate.mockResolvedValue(databaseSuccess(createBook(0)));
-        mocks.bookServiceGetById.mockReset();
-        mocks.bookServiceGetById.mockResolvedValue({ success: false, error: 'not found' });
+        mocks.updateBook.mockReset();
+        mocks.updateBook.mockResolvedValue(undefined);
+        mocks.commitProgress.mockReset();
+        mocks.commitProgress.mockResolvedValue(undefined);
+        mocks.getProgress.mockReset();
+        mocks.getProgress.mockResolvedValue({ locator: null, progress: {}, lastReadAt: null });
+        mocks.getBookSettings.mockReset();
+        mocks.getBookSettings.mockResolvedValue({});
+        mocks.setBookSettings.mockReset();
+        mocks.setBookSettings.mockResolvedValue(undefined);
         mocks.loadBookContent.mockReset();
         mocks.loadBookContent.mockResolvedValue({
             metadata: { title: 'Book', author: 'Author', language: 'en' },
@@ -185,20 +188,23 @@ describe('readerStore pending persistence sources', () => {
 
         await manager.flushAll('app-close');
 
-        const progressCalls = mocks.bookServiceUpdate.mock.calls.filter(
-            ([bookId, update]) => bookId === 1 && update && 'lastReadAt' in update
+        const bookUuid = createBook(1).uuid;
+        const progressCalls = mocks.updateBook.mock.calls.filter(
+            ([id, update]) => id === bookUuid && update && 'currentProgress' in update
         );
 
         expect(progressCalls).toHaveLength(1);
-        expect(progressCalls[0][1]).toEqual(
+        expect(progressCalls[0][1].currentProgress).toEqual(
             expect.objectContaining({
-                currentProgress: expect.objectContaining({
-                    locator: { kind: 'epub-cfi', cfi: 'latest-location' },
-                    currentPage: 2,
-                    totalPages: 10
-                }),
-                lastReadAt: Math.floor(now.getTime() / 1000)
+                locator: { kind: 'epub-cfi', cfi: 'latest-location' },
+                currentPage: 2,
+                totalPages: 10
             })
+        );
+        expect(mocks.commitProgress).toHaveBeenCalledWith(
+            bookUuid,
+            { kind: 'epub-cfi', cfi: 'latest-location' },
+            'test-device'
         );
     });
 
@@ -221,12 +227,15 @@ describe('readerStore pending persistence sources', () => {
 
         await manager.flushAll('app-close');
 
-        const simplifiedProgressWrites = mocks.bookServiceUpdate.mock.calls.filter(
-            ([bookId, update]) =>
-                bookId === 1 && update && 'currentProgress' in update && !('lastReadAt' in update)
+        // bookConfig 快照只写设置意图，不写 currentProgress
+        const settingsWrites = mocks.setBookSettings.mock.calls;
+        for (const [, patch] of settingsWrites) {
+            expect(patch).not.toHaveProperty('currentProgress');
+        }
+        const progressWrites = mocks.updateBook.mock.calls.filter(
+            ([, update]) => update && 'currentProgress' in update
         );
-
-        expect(simplifiedProgressWrites).toEqual([]);
+        expect(progressWrites).toHaveLength(1);
     });
 
     it('flushes pending book config snapshots for different books independently', async () => {
@@ -248,14 +257,15 @@ describe('readerStore pending persistence sources', () => {
 
         await manager.flushAll('app-close');
 
-        const readerSettingsCalls = mocks.bookServiceUpdate.mock.calls
-            .filter(([, update]) => update && 'readerSettings' in update)
-            .map(([bookId, update]) => [bookId, update.readerSettings]);
+        const readerSettingsCalls = mocks.setBookSettings.mock.calls.map(([id, patch]) => [
+            id,
+            patch
+        ]);
 
         expect(readerSettingsCalls).toEqual(
             expect.arrayContaining([
-                [1, { theme: 'dark' }],
-                [2, { theme: 'sepia' }]
+                [createBook(1).uuid, { theme: 'dark' }],
+                [createBook(2).uuid, { theme: 'sepia' }]
             ])
         );
     });
@@ -268,7 +278,7 @@ describe('readerStore pending persistence sources', () => {
         const saveError = new Error('save failed');
 
         readerStore.registerPendingSources(manager);
-        mocks.bookServiceUpdate.mockRejectedValueOnce(saveError);
+        mocks.setBookSettings.mockRejectedValueOnce(saveError);
 
         await readerStore.saveBookReaderSetting(key, 'theme', 'dark', DEFAULT_READER_SETTINGS);
 
@@ -296,7 +306,7 @@ describe('readerStore pending persistence sources', () => {
         const manager = createPendingPersistenceManager();
 
         readerStore.registerPendingSources(manager);
-        mocks.bookServiceUpdate.mockResolvedValueOnce(databaseFailure('progress failed'));
+        mocks.updateBook.mockRejectedValueOnce(new Error('progress failed'));
 
         readerStore.setProgress(
             key,
@@ -333,7 +343,7 @@ describe('readerStore pending persistence sources', () => {
         const manager = createPendingPersistenceManager();
 
         readerStore.registerPendingSources(manager);
-        mocks.bookServiceUpdate.mockResolvedValueOnce(databaseFailure('book config failed'));
+        mocks.setBookSettings.mockRejectedValueOnce(new Error('book config failed'));
 
         await readerStore.saveBookReaderSetting(key, 'theme', 'dark', DEFAULT_READER_SETTINGS);
 

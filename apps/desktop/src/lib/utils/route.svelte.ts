@@ -266,12 +266,12 @@ export function redirectReaderHome() {
     redirect(302, RouteMap.reader_home);
 }
 
-export function getReadBookUrl(bookId: number) {
-    return `${RouteMap.reader_home}/${bookId}`;
+export function getReadBookUrl(bookUuid: string) {
+    return `${RouteMap.reader_home}/${bookUuid}`;
 }
 
-export function goReadBook(bookId: number) {
-    goRoute(getReadBookUrl(bookId));
+export function goReadBook(bookUuid: string) {
+    goRoute(getReadBookUrl(bookUuid));
 }
 
 export function goReadFsBook(bookPath: string, goRead?: boolean) {

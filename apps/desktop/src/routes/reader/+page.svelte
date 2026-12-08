@@ -4,7 +4,8 @@
     import BookThumbnail from '$components/reader/common/BookThumbnail.svelte';
     import { Button } from '$ui/button';
     import { Plus, BookOpen, FileText, Upload } from 'lucide-svelte';
-    import { BookService, SUPPORTED_BOOK_FORMATS, type Book } from '@cozy-reader/database';
+    import { SUPPORTED_BOOK_FORMATS, type Book } from '@cozy-reader/database';
+    import { getPorts } from '$lib/domain';
     import { toast } from 'svelte-sonner';
     import { slide, fade } from 'svelte/transition';
     import { goHome, goReadBook, goReaderBatchAddPaths } from '$lib/utils/route.svelte.js';
@@ -23,13 +24,7 @@
     const currentSettings = inject(USER_SETTINGS);
 
     async function loadBooks() {
-        const result = await BookService.list();
-
-        if (!result.success) {
-            throw new Error(result.error || '加载书籍列表失败');
-        }
-
-        books = result.data || [];
+        books = await getPorts().library.listBooks();
     }
 
     async function refreshBooks() {
@@ -75,14 +70,13 @@
 
     async function handleDeleteBook(book: Book) {
         if (await confirm(`确定要删除书籍 "${book.title}" 吗？`)) {
-            const result = await BookService.getInstance().softDelete(book.id);
-
-            if (result.success) {
+            try {
+                await getPorts().library.removeBook(book.uuid);
                 toast.success('书籍删除成功');
                 await refreshBooks();
-            } else {
+            } catch (error) {
                 toast.error('删除书籍失败', {
-                    description: result.error
+                    description: error instanceof Error ? error.message : String(error)
                 });
             }
         }
@@ -175,7 +169,7 @@
                                     <BookThumbnail
                                         class="w-full"
                                         {book}
-                                        onOpen={() => goReadBook(book.id)}
+                                        onOpen={() => goReadBook(book.uuid)}
                                         onDelete={() => handleDeleteBook(book)}
                                     />
                                     <div class="min-w-0 px-1">

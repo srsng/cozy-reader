@@ -7,7 +7,7 @@ import { writable, type Writable, get } from 'svelte/store';
 import type { BookNote, BooknoteGroup } from '../types';
 import type { TextSelection } from '../utils/sel';
 import { bookDataStore } from './bookDataStore';
-import { CommentService } from '@cozy-reader/database';
+import { getPorts } from '$lib/domain';
 import { commentsToBookNotes } from '../utils/commentConverter';
 
 /**
@@ -98,27 +98,19 @@ class NotebookStore {
     }
 
     /**
-     * 从数据库加载笔记
+     * 从数据库加载笔记（经领域端口）
      */
     async loadNotesFromDatabase(bookKey: string): Promise<void> {
         const bookData = bookDataStore.getBookData(bookKey);
-        if (!bookData?.book?.id) {
+        if (!bookData?.book) {
             console.warn('No book data found for loading notes:', bookKey);
             return;
         }
 
         try {
-            const bookId = bookData.book.id;
-            const result = await CommentService.listByBookId(bookId);
-
-            if (!result.success || !result.data) {
-                console.warn('Failed to load notes from database:', result.error);
-                return;
-            }
-
-            const comments = result.data;
+            const snap = await getPorts().annotations.snapshot(bookData.book.uuid);
             const booknotes = commentsToBookNotes(
-                comments.filter((comment) => !comment.deletedAt),
+                snap.annotations.filter((comment) => !comment.deletedAt),
                 bookData.config?.bookHash
             );
 

@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
-import { BookService, isSupportFormat, getFileFormat } from '@cozy-reader/database';
+import { isSupportFormat } from '@cozy-reader/database';
+import { getPorts } from '$lib/domain';
 import { getReadBookUrl, RouteMap } from '$lib/utils/route.svelte.js';
 import { page } from '$app/state';
 import { toast } from 'svelte-sonner';
@@ -33,63 +34,30 @@ export async function load({ params }) {
 
     try {
         // 检查书籍是否已存在
-        const existingBookResult = await BookService.getByPath(filePath);
-
-        // 如果查询失败，返回错误
-        if (!existingBookResult.success) {
-            return {
-                error: {
-                    type: 'query_failed',
-                    message: `查询书籍失败: ${existingBookResult.error}`,
-                    filePath: filePath
-                }
-            };
-        }
-
-        const existingBook = existingBookResult.data;
+        const existingBook = await getPorts().library.getBookByPath(filePath);
 
         if (existingBook) {
             // 如果书籍已存在，直接重定向到该书籍页面
             if (page.url.searchParams.get('goRead')) {
-                // 重定向到新创建的书籍页面
-                throw redirect(302, getReadBookUrl(existingBook.id));
+                throw redirect(302, getReadBookUrl(existingBook.uuid));
             } else {
                 toast.info('书籍已存在', {
                     description: `书籍标题: ${existingBook.title}`
                 });
                 throw redirect(302, returnTo);
             }
-            return {
-                existingBook
-            };
         }
 
-        // 自动添加新书籍
+        // 自动添加新书籍（经领域端口）
         const fileName = filePath.split(/[\/]/).pop() || 'Unknown';
         const title = fileName.replace(/\.md$/i, '');
-
-        const createResult = await BookService.create({
-            path: filePath,
-            title: title,
-            author: '',
-            format: getFileFormat(filePath),
-            storageType: 'filesystem',
-            notes: `通过链接打开的书籍: ${title}`
-        });
-
-        if (!createResult.success) {
-            return {
-                error: {
-                    type: 'create_failed',
-                    message: `创建书籍失败: ${createResult.error}`,
-                    filePath: filePath
-                }
-            };
-        }
+        const bookUuid = await getPorts().library.importBook(
+            { kind: 'local-path', path: filePath },
+            { title }
+        );
 
         if (page.url.searchParams.get('goRead')) {
-            // 重定向到新创建的书籍页面
-            throw redirect(302, getReadBookUrl(createResult.data!.id));
+            throw redirect(302, getReadBookUrl(bookUuid));
         } else {
             toast.info('书籍添加成功', {
                 description: `书籍标题: ${title}`

@@ -1,9 +1,5 @@
-import {
-    BookService,
-    type Book,
-    type BookUpdate,
-    type DatabaseResult
-} from '@cozy-reader/database';
+import type { Book, BookUpdate, DatabaseResult } from '@cozy-reader/database';
+import { getPorts } from '$lib/domain';
 import { getFileInfo as getFileInfoApi } from '$lib/apis/fs';
 import type { FileInfo } from '$lib/backend/types/FileInfo';
 import type { BookMetadata } from '../types';
@@ -77,8 +73,41 @@ export class BookImportService {
     private readonly warn: (message: string, error: unknown) => void;
 
     constructor(dependencies: BookImportDependencies = {}) {
-        this.addBookByFsPathFn = dependencies.addBookByFsPath ?? BookService.addBookByFsPath;
-        this.updateBook = dependencies.updateBook ?? BookService.update;
+        this.addBookByFsPathFn =
+            dependencies.addBookByFsPath ??
+            (async (path) => {
+                try {
+                    const uuid = await getPorts().library.importBook({ kind: 'local-path', path });
+                    const book = await getPorts().library.getBook(uuid);
+                    return book
+                        ? { success: true, data: book }
+                        : { success: false, error: 'Imported book not found' };
+                } catch (error) {
+                    return {
+                        success: false,
+                        error: error instanceof Error ? error.message : String(error)
+                    };
+                }
+            });
+        this.updateBook =
+            dependencies.updateBook ??
+            (async (id, input) => {
+                try {
+                    const books = await getPorts().library.listBooks();
+                    const book = books.find((b) => b.id === id);
+                    if (!book) return { success: false, error: 'Book not found' };
+                    await getPorts().library.updateBook(book.uuid, input);
+                    const updated = await getPorts().library.getBook(book.uuid);
+                    return updated
+                        ? { success: true, data: updated }
+                        : { success: false, error: 'Updated book not found' };
+                } catch (error) {
+                    return {
+                        success: false,
+                        error: error instanceof Error ? error.message : String(error)
+                    };
+                }
+            });
         this.documentService = dependencies.documentService ?? new DocumentService();
         this.getFileInfo = dependencies.getFileInfo ?? getFileInfoApi;
         this.warn = dependencies.warn ?? ((message, error) => console.warn(message, error));

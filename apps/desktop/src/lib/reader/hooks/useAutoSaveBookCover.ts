@@ -4,7 +4,7 @@
  */
 
 import { bookDataStore } from '../stores/bookDataStore';
-import { BookService } from '@cozy-reader/database';
+import { getPorts } from '$lib/domain';
 import type { BookDoc } from '../types';
 import { extractCoverDataUrl } from '../utils/cover';
 
@@ -36,18 +36,13 @@ export function useAutoSaveBookCover(bookKey: string, bookDoc: BookDoc | null): 
             const dataUrl = await extractCoverDataUrl(bookDoc);
             if (!dataUrl) return;
 
-            // 保存到数据库
-            const result = await BookService.update(bookData.book.id, {
-                cover: dataUrl
+            // 经领域端口保存封面
+            await getPorts().library.updateBook(bookData.book.uuid, { cover: dataUrl });
+            saved = true;
+            // 更新 bookDataStore 中的书籍对象
+            bookDataStore.setBookData(bookKey, {
+                book: { ...bookData.book, cover: dataUrl }
             });
-
-            if (result.success) {
-                saved = true;
-                // 更新 bookDataStore 中的书籍对象
-                bookDataStore.setBookData(bookKey, {
-                    book: result.data || bookData.book
-                });
-            }
         } catch (error) {
             console.error('Failed to auto-save book cover:', error);
         }

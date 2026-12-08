@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Book } from '@cozy-reader/database';
 import type { BookDoc } from '../types';
 
-vi.mock('@cozy-reader/database', () => ({
-    BookService: {
-        update: vi.fn()
-    }
+const portMocks = vi.hoisted(() => ({
+    updateBook: vi.fn()
+}));
+
+vi.mock('$lib/domain', () => ({
+    getPorts: () => ({
+        library: { updateBook: portMocks.updateBook }
+    })
 }));
 
 vi.mock('../stores/bookDataStore', () => ({
@@ -19,22 +23,22 @@ vi.mock('../utils/cover', () => ({
     extractCoverDataUrl: vi.fn()
 }));
 
-import { BookService } from '@cozy-reader/database';
 import { bookDataStore } from '../stores/bookDataStore';
 import { extractCoverDataUrl } from '../utils/cover';
 import { useAutoSaveBookCover } from './useAutoSaveBookCover';
 
-const updateBook = vi.mocked(BookService.update);
+const updateBook = portMocks.updateBook;
 const getBookData = vi.mocked(bookDataStore.getBookData);
 const setBookData = vi.mocked(bookDataStore.setBookData);
 const extractCover = vi.mocked(extractCoverDataUrl);
 
 const BOOK_KEY = '7-view-1';
+const BOOK_UUID = '00000000-0000-7000-8000-000000000007';
 
 function createBookData(overrides: { cover?: string | null } = {}) {
     return {
-        id: '7',
-        book: { id: 7, cover: overrides.cover ?? null } as Book,
+        id: BOOK_UUID,
+        book: { id: 7, uuid: BOOK_UUID, cover: overrides.cover ?? null } as Book,
         file: null,
         config: null,
         bookDoc: null
@@ -69,7 +73,7 @@ describe('useAutoSaveBookCover', () => {
         getBookData.mockReturnValue(bookData);
         extractCover.mockResolvedValue('data:image/png;base64,abc');
         const updatedBook = { ...bookData.book, cover: 'data:image/png;base64,abc' } as Book;
-        updateBook.mockResolvedValue({ success: true, data: updatedBook });
+        updateBook.mockResolvedValue(undefined);
         const bookDoc = createBookDoc();
 
         useAutoSaveBookCover(BOOK_KEY, bookDoc);
@@ -79,7 +83,7 @@ describe('useAutoSaveBookCover', () => {
 
         await vi.advanceTimersByTimeAsync(1);
         expect(extractCover).toHaveBeenCalledWith(bookDoc);
-        expect(updateBook).toHaveBeenCalledWith(7, { cover: 'data:image/png;base64,abc' });
+        expect(updateBook).toHaveBeenCalledWith(BOOK_UUID, { cover: 'data:image/png;base64,abc' });
         expect(setBookData).toHaveBeenCalledWith(BOOK_KEY, { book: updatedBook });
     });
 
@@ -127,7 +131,7 @@ describe('useAutoSaveBookCover', () => {
     it('应该在数据库返回失败时不更新 bookDataStore', async () => {
         getBookData.mockReturnValue(createBookData());
         extractCover.mockResolvedValue('data:image/png;base64,abc');
-        updateBook.mockResolvedValue({ success: false, error: 'db locked' });
+        updateBook.mockRejectedValue(new Error('db locked'));
 
         useAutoSaveBookCover(BOOK_KEY, createBookDoc());
         await flushSave();

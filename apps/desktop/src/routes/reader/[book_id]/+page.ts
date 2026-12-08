@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { BookService } from '@cozy-reader/database';
+import { getPorts } from '$lib/domain';
 import { read_file_to_string, getFileInfo } from '$lib/apis/fs';
 import type { FileInfo } from '$lib/backend/types/FileInfo';
 
@@ -8,32 +8,16 @@ export const prerender = false;
 export async function load({ params }) {
     const bookId = params.book_id;
 
-    // 检查book_id是否为数字
-    if (!/^\d+$/.test(bookId)) {
-        throw error(400, {
-            message: `无效的书籍ID: ${bookId}`
-        });
-    }
-
     try {
-        // 1. 查询书籍信息
-        const bookResult = await BookService.getById(Number(bookId));
-
-        // 如果查询失败，抛出 500 错误
-        if (!bookResult.success) {
-            throw error(500, {
-                message: `查询书籍失败: ${bookResult.error || '未知错误'}`
-            });
-        }
+        // 1. 按 uuid 查询书籍信息（对外稳定身份）
+        const book = await getPorts().library.getBook(bookId);
 
         // 如果记录不存在，抛出 404 错误
-        if (!bookResult.data) {
+        if (!book) {
             throw error(404, {
                 message: `未找到指定书籍ID: ${bookId}`
             });
         }
-
-        const book = bookResult.data;
 
         if (!book.path) {
             throw error(400, {

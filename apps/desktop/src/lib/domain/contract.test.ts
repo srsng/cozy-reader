@@ -18,6 +18,9 @@ vi.mock('@cozy-reader/database', () => {
         getByUuid: vi.fn(async (uuid: string) =>
             ok(mocks.books.find((b) => b.uuid === uuid && !b.deletedAt) ?? null)
         ),
+        getByPath: vi.fn(async (path: string) =>
+            ok(mocks.books.find((b) => b.path === path && !b.deletedAt) ?? null)
+        ),
         getById: vi.fn(async (id: number) => ok(findBook(id) ?? null)),
         list: vi.fn(async () => ok(mocks.books.filter((b) => !b.deletedAt))),
         addBookByFsPath: vi.fn(async (path: string) => {
@@ -166,6 +169,13 @@ function runContractSuite(name: string, createPorts: () => DomainPorts) {
                 kind: 'local-path',
                 path: '/a.epub'
             });
+        });
+
+        it('getBookByPath 按路径回查，软删除后返回 null', async () => {
+            const id = await ports.library.importBook({ kind: 'local-path', path: '/a.epub' });
+            expect((await ports.library.getBookByPath('/a.epub'))?.uuid).toBe(id);
+            await ports.library.removeBook(id);
+            expect(await ports.library.getBookByPath('/a.epub')).toBeNull();
         });
 
         it('commitProgress 落盘 locator 并可回读（往返）', async () => {

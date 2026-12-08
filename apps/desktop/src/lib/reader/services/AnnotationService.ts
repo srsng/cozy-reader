@@ -5,10 +5,11 @@
 
 import type { FoliateViewElement, BookNote } from '../types';
 import { bookDataStore } from '../stores/bookDataStore';
-import { CommentService } from '@cozy-reader/database';
-import { commentToBookNote, bookNoteToComment } from '../utils/commentConverter';
+import { getPorts } from '$lib/domain';
+import type { AnnotationOp } from '$lib/domain';
+import { commentToBookNote } from '../utils/commentConverter';
 import { reanchorByQuote } from '../utils/reanchor';
-import { cfiOf } from '../utils/locator';
+import { cfiOf, epubCfiLocator } from '../utils/locator';
 
 /**
  * 注释服务类
@@ -49,27 +50,19 @@ export class AnnotationService {
     }
 
     /**
-     * 从数据库加载注释
+     * 从数据库加载注释（经领域端口）
      * @param bookKey 书籍键
      */
     async loadAnnotationsFromDatabase(bookKey: string): Promise<void> {
         const bookData = bookDataStore.getBookData(bookKey);
-        if (!bookData?.book?.id) {
+        if (!bookData?.book) {
             console.warn('No book data found for loading annotations:', bookKey);
             return;
         }
 
         try {
-            const bookId = bookData.book.id;
-            const result = await CommentService.listByBookId(bookId);
-
-            if (!result.success || !result.data) {
-                console.warn('Failed to load annotations from database:', result.error);
-                return;
-            }
-
-            const comments = result.data;
-            const booknotes = comments
+            const snap = await getPorts().annotations.snapshot(bookData.book.uuid);
+            const booknotes = snap.annotations
                 .filter((comment) => !comment.deletedAt)
                 .map((comment) => commentToBookNote(comment, bookData.config?.bookHash));
 
@@ -78,6 +71,22 @@ export class AnnotationService {
         } catch (error) {
             console.error('Failed to load annotations from database:', error);
         }
+    }
+
+    /**
+     * 应用批注操作并同步运行时读模型（全量替换）。
+     */
+    private async applyAndSync(bookKey: string, bookUuid: string, op: AnnotationOp): Promise<void> {
+        const snap = await getPorts().annotations.applyOp(bookUuid, op);
+        const bookData = bookDataStore.getBookData(bookKey);
+        const booknotes = snap.annotations
+            .filter((comment) => !comment.deletedAt)
+            .map((comment) => commentToBookNote(comment, bookData?.config?.bookHash));
+        bookDataStore.updateBooknotes(bookKey, booknotes);
+    }
+
+    private noteLocator(note: BookNote): import('$lib/domain').Locator {
+        return note.locator ?? epubCfiLocator(note.cfi, note.quote);
     }
 
     /**
@@ -97,86 +106,39 @@ export class AnnotationService {
     async saveAnnotation(bookKey: string, note: BookNote): Promise<void> {
         try {
             const bookData = bookDataStore.getBookData(bookKey);
-            if (!bookData?.book?.id) {
+            if (!bookData?.book) {
                 console.warn('No book data found for saving annotation:', bookKey);
                 return;
             }
 
-            const bookId = bookData.book.id;
-            const newComment = bookNoteToComment(note, bookId);
+            const bookUuid = bookData.book.uuid;
+            const exists = bookDataStore
+                .getBooknotes(bookKey)
+                .some((item) => item.id === note.id && !item.deletedAt);
 
-            // 检查是否已存在（通过 uuid）
-            if (note.id) {
-                const existingResult = await CommentService.list({
-                    bookId,
-                    uuid: note.id
+            if (note.id && exists) {
+                await this.applyAndSync(bookKey, bookUuid, {
+                    op: 'update',
+                    uuid: note.id,
+                    patch: {
+                        content: note.note,
+                        commentType: note.type,
+                        locator: this.noteLocator(note),
+                        selectedText: note.text,
+                        color: note.color
+                    }
                 });
-
-                if (
-                    existingResult.success &&
-                    existingResult.data &&
-                    existingResult.data.length > 0
-                ) {
-                    // 更新现有注释
-                    const existingComment = existingResult.data[0];
-                    if (existingComment) {
-                        const updateResult = await CommentService.update(existingComment.id, {
-                            content: newComment.content,
-                            commentType: newComment.commentType,
-                            positionInfo: newComment.positionInfo,
-                            selectedText: newComment.selectedText,
-                            color: newComment.color,
-                            updatedAt: Date.now()
-                        });
-
-                        if (updateResult.success && updateResult.data) {
-                            // 更新运行时读模型
-                            const updatedNote = commentToBookNote(
-                                updateResult.data,
-                                bookData.config?.bookHash
-                            );
-                            const booknotes = bookDataStore.getBooknotes(bookKey);
-                            const existingIndex = booknotes.findIndex(
-                                (item) => item.id === note.id
-                            );
-                            const next =
-                                existingIndex !== -1
-                                    ? booknotes.map((item, i) =>
-                                          i === existingIndex ? updatedNote : item
-                                      )
-                                    : [...booknotes, updatedNote];
-                            bookDataStore.updateBooknotes(bookKey, next);
-                        }
-                    }
-                } else {
-                    // 创建新注释
-                    const createResult = await CommentService.create(newComment);
-                    if (createResult.success && createResult.data) {
-                        // 更新运行时读模型
-                        const createdNote = commentToBookNote(
-                            createResult.data,
-                            bookData.config?.bookHash
-                        );
-                        bookDataStore.updateBooknotes(bookKey, [
-                            ...bookDataStore.getBooknotes(bookKey),
-                            createdNote
-                        ]);
-                    }
-                }
             } else {
-                // 没有 uuid，直接创建
-                const createResult = await CommentService.create(newComment);
-                if (createResult.success && createResult.data) {
-                    // 更新运行时读模型
-                    const createdNote = commentToBookNote(
-                        createResult.data,
-                        bookData.config?.bookHash
-                    );
-                    bookDataStore.updateBooknotes(bookKey, [
-                        ...bookDataStore.getBooknotes(bookKey),
-                        createdNote
-                    ]);
-                }
+                await this.applyAndSync(bookKey, bookUuid, {
+                    op: 'add',
+                    uuid: note.id,
+                    commentType: note.type,
+                    locator: this.noteLocator(note),
+                    quote: note.quote,
+                    selectedText: note.text,
+                    content: note.note,
+                    color: note.color
+                });
             }
         } catch (error) {
             console.error('Failed to save annotation:', error);
@@ -197,12 +159,11 @@ export class AnnotationService {
     ): Promise<void> {
         try {
             const bookData = bookDataStore.getBookData(bookKey);
-            if (!bookData?.book?.id) {
+            if (!bookData?.book) {
                 console.warn('No book data found for updating annotation:', bookKey);
                 return;
             }
 
-            const bookId = bookData.book.id;
             const booknotes = bookDataStore.getBooknotes(bookKey);
             const existingNote = booknotes.find((item) => item.id === noteId && !item.deletedAt);
 
@@ -217,44 +178,17 @@ export class AnnotationService {
                 updatedAt: Date.now()
             };
 
-            // 查找数据库中的注释（通过 uuid）
-            const existingResult = await CommentService.list({
-                bookId,
-                uuid: noteId
-            });
-
-            if (existingResult.success && existingResult.data && existingResult.data.length > 0) {
-                const existingComment = existingResult.data[0];
-                if (existingComment) {
-                    const newComment = bookNoteToComment(updatedNote, bookId);
-                    const updateResult = await CommentService.update(existingComment.id, {
-                        content: newComment.content,
-                        commentType: newComment.commentType,
-                        positionInfo: newComment.positionInfo,
-                        selectedText: newComment.selectedText,
-                        color: newComment.color,
-                        updatedAt: Date.now()
-                    });
-
-                    if (updateResult.success && updateResult.data) {
-                        // 更新运行时读模型
-                        const dbNote = commentToBookNote(
-                            updateResult.data,
-                            bookData.config?.bookHash
-                        );
-                        const index = booknotes.findIndex((item) => item.id === noteId);
-                        if (index !== -1) {
-                            bookDataStore.updateBooknotes(
-                                bookKey,
-                                booknotes.map((item, i) => (i === index ? dbNote : item))
-                            );
-                        }
-                    }
+            await this.applyAndSync(bookKey, bookData.book.uuid, {
+                op: 'update',
+                uuid: noteId,
+                patch: {
+                    content: updatedNote.note,
+                    commentType: updatedNote.type,
+                    locator: this.noteLocator(updatedNote),
+                    selectedText: updatedNote.text,
+                    color: updatedNote.color
                 }
-            } else {
-                // 如果数据库中没有，尝试创建
-                await this.saveAnnotation(bookKey, updatedNote);
-            }
+            });
         } catch (error) {
             console.error('Failed to update annotation:', error);
             throw error;
@@ -269,38 +203,12 @@ export class AnnotationService {
     async deleteAnnotation(bookKey: string, noteId: string): Promise<void> {
         try {
             const bookData = bookDataStore.getBookData(bookKey);
-            if (!bookData?.book?.id) {
+            if (!bookData?.book) {
                 console.warn('No book data found for deleting annotation:', bookKey);
                 return;
             }
 
-            const bookId = bookData.book.id;
-
-            // 查找数据库中的注释（通过 uuid）
-            const existingResult = await CommentService.list({
-                bookId,
-                uuid: noteId
-            });
-
-            if (existingResult.success && existingResult.data && existingResult.data.length > 0) {
-                const existingComment = existingResult.data[0];
-                if (existingComment) {
-                    // 软删除数据库中的注释
-                    await CommentService.softDelete(existingComment.id);
-                }
-            }
-
-            // 更新运行时读模型
-            const booknotes = bookDataStore.getBooknotes(bookKey);
-            const index = booknotes.findIndex((item) => item.id === noteId);
-            if (index !== -1) {
-                bookDataStore.updateBooknotes(
-                    bookKey,
-                    booknotes.map((item, i) =>
-                        i === index ? { ...item, deletedAt: Date.now() } : item
-                    )
-                );
-            }
+            await this.applyAndSync(bookKey, bookData.book.uuid, { op: 'delete', uuid: noteId });
         } catch (error) {
             console.error('Failed to delete annotation:', error);
             throw error;
@@ -337,7 +245,7 @@ export class AnnotationService {
     async renderAnnotations(bookKey: string, view: FoliateViewElement): Promise<void> {
         const notes = this.getAnnotations(bookKey).filter((n) => !n.deletedAt);
         const bookData = bookDataStore.getBookData(bookKey);
-        const bookId = bookData?.book?.id;
+        const bookUuid = bookData?.book?.uuid;
         const updated: BookNote[] = [];
 
         for (const note of notes) {
@@ -362,8 +270,8 @@ export class AnnotationService {
                                     orphaned: false
                                 };
                                 updated.push(reanchored);
-                                if (bookId) {
-                                    await this.persistReanchor(bookId, reanchored);
+                                if (bookUuid) {
+                                    await this.persistReanchor(bookUuid, reanchored);
                                 }
                                 Object.assign(note, reanchored);
                             }
@@ -411,15 +319,13 @@ export class AnnotationService {
         return content?.index ?? null;
     }
 
-    private async persistReanchor(bookId: number, note: BookNote): Promise<void> {
+    private async persistReanchor(bookUuid: string, note: BookNote): Promise<void> {
         try {
-            const result = await CommentService.list({ bookId, uuid: note.id });
-            if (result.success && result.data && result.data.length > 0) {
-                const comment = result.data[0];
-                await CommentService.update(comment.id, {
-                    positionInfo: { locator: note.locator }
-                });
-            }
+            await getPorts().annotations.applyOp(bookUuid, {
+                op: 'update',
+                uuid: note.id,
+                patch: { locator: this.noteLocator(note) }
+            });
         } catch (error) {
             console.error('Failed to persist reanchored annotation:', note.id, error);
         }

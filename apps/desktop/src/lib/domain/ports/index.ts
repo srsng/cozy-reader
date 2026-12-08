@@ -23,6 +23,7 @@ export interface LibraryPort {
     importBook(source: FileSource, meta?: { title?: string }): Promise<BookId>;
     listBooks(query?: BookQuery): Promise<Book[]>;
     getBook(id: BookId): Promise<Book | null>;
+    getBookByPath(path: string): Promise<Book | null>;
     updateBook(id: BookId, patch: BookPatch): Promise<void>;
     removeBook(id: BookId): Promise<void>;
     resolveFile(id: BookId): Promise<FileSource>;

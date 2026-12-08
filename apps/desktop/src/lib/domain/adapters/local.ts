@@ -65,6 +65,10 @@ export class LocalLibraryPort implements LibraryPort {
         return unwrap(await BookService.getByUuid(id), `Get book ${id}`);
     }
 
+    async getBookByPath(path: string): Promise<Book | null> {
+        return unwrap(await BookService.getByPath(path), `Get book by path ${path}`);
+    }
+
     async updateBook(id: BookId, patch: BookPatch): Promise<void> {
         const book = await resolveBookRow(id);
         unwrap(await BookService.update(book.id, patch), `Update book ${id}`);
