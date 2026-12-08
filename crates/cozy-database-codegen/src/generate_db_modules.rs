@@ -207,6 +207,83 @@ pub fn generate_db_mod_code(db_names: &[String]) -> String {
     code
 }
 
+/// 生成单个数据库的 sqlx 迁移函数代码（cozy-core 用，不依赖 tauri）。
+/// `src_subdir` 是生成文件所在目录相对 crate 根的路径（如 "src/migrations"），
+/// 用于计算 include_str! 的相对路径。
+pub fn generate_sqlx_migration_code(
+    db_name: &str,
+    migrations: &[(u32, String, PathBuf)],
+    project_root: &Path,
+    src_subdir: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let mut code = String::new();
+
+    push_notes(&mut code);
+    code.push_str("use sqlx::migrate::{Migration, MigrationType};\n");
+    code.push_str("use std::borrow::Cow;\n\n");
+
+    code.push_str(&format!("/// {} 数据库的所有迁移（sqlx）\n", db_name));
+    code.push_str(&format!(
+        "pub fn {}_migrations() -> Vec<Migration> {{\n",
+        db_name
+    ));
+    code.push_str("    vec![\n");
+
+    // 从 crates/<crate>/<src_subdir>/<file>.rs 回到项目根的 ../ 层数
+    let depth = src_subdir.split('/').count() + 2;
+    let up = "../".repeat(depth);
+
+    for (version, description, sql_path) in migrations {
+        let relative_to_project = sql_path
+            .strip_prefix(project_root)
+            .map_err(|_| "无法计算相对路径")?;
+        let relative_path = format!(
+            "{}{}",
+            up,
+            relative_to_project.to_string_lossy().replace('\\', "/")
+        );
+
+        code.push_str(&format!(
+            "        Migration::new(\n            {},\n            Cow::Borrowed(\"{}\"),\n            MigrationType::Simple,\n            Cow::Borrowed(include_str!(\"{}\")),\n            false,\n        ),\n",
+            version, description, relative_path
+        ));
+    }
+
+    code.push_str("    ]\n}\n");
+
+    Ok(code)
+}
+
+/// 为 cozy-core 生成 sqlx 迁移模块（与 cozy-database 共享同一批 SQL 发现逻辑）。
+pub fn generate_core_migrations(project_root: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    println!("=== 生成 cozy-core sqlx 迁移模块 ===");
+
+    let drizzle_dir = project_root.join("packages/database/drizzle");
+    let out_dir = project_root.join("crates/cozy-core/src/migrations");
+    fs::create_dir_all(&out_dir)?;
+
+    let databases = discover_databases_from_migrations(&drizzle_dir)?;
+    let mut mod_code = String::new();
+    push_notes(&mut mod_code);
+
+    for db_name in &databases {
+        let migrations_dir = drizzle_dir.join(db_name).join("migrations");
+        let migrations = discover_migration_files(&migrations_dir)?;
+        if migrations.is_empty() {
+            continue;
+        }
+        let code =
+            generate_sqlx_migration_code(db_name, &migrations, project_root, "src/migrations")?;
+        fs::write(out_dir.join(format!("{}.rs", db_name)), code)?;
+        mod_code.push_str(&format!("pub mod {};\n", db_name));
+        println!("生成 cozy-core 迁移: {}", db_name);
+    }
+
+    fs::write(out_dir.join("mod.rs"), mod_code)?;
+    println!("✅ cozy-core 迁移模块生成完成");
+    Ok(())
+}
+
 /// 生成所有 db 模块文件
 /// 包括所有数据库的模块文件和 mod.rs
 pub fn generate_all_db_modules(project_root: &Path) -> Result<(), Box<dyn std::error::Error>> {

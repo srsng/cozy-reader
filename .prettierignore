@@ -13,6 +13,7 @@ packages/foliate-js/
 
 # Generated
 apps/desktop/src/lib/paraglide/
+apps/desktop/src/lib/domain/generated/
 packages/database/src/core/types/generated/
 packages/database/drizzle/books/migrations/
 

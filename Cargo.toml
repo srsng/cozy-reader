@@ -4,7 +4,7 @@ resolver = "2"
 
 [workspace.dependencies]
 bstr = "1.12.1"
-uuid = { version = "1.23.1", features = ["v4", "serde"] }
+uuid = { version = "1.23.1", features = ["v4", "v7", "serde"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0.143"
 thiserror = "2.0.18"
@@ -19,11 +19,12 @@ tempfile = "3.21"
 rand = "0.10.1"
 notify-rust = "4.11.7"
 async-trait = "0.1"
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros", "json"] }
 
 glob = "0.3.3"
 regex = "1.12.2"
 
-ts-rs = "10.1.0"
+ts-rs = { version = "10.1.0", features = ["serde-json-impl"] }
 
 [profile.release]
 codegen-units = 1 # Compile crates one after another so the compiler can optimize better
