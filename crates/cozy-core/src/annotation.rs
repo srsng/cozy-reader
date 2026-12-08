@@ -17,13 +17,14 @@ pub struct Comment {
     pub book_id: i64,
     pub owner_id: String,
     pub content: String,
+    #[ts(type = "import('@cozy-reader/database').CommentType")]
     pub comment_type: String,
     #[ts(type = "Record<string, unknown> | null")]
     #[sqlx(try_from = "crate::json::Json<Option<serde_json::Value>>")]
     pub position_info: Option<serde_json::Value>,
     pub selected_text: Option<String>,
     pub color: Option<String>,
-    #[ts(type = "string[]")]
+    #[ts(type = "string[] | null")]
     #[sqlx(try_from = "crate::json::Json<serde_json::Value>")]
     pub tags: serde_json::Value,
     #[ts(type = "boolean | null")]

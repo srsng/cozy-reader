@@ -14,6 +14,7 @@ pub struct AppState {
     pub pool: SqlitePool,
     pub storage_root: std::path::PathBuf,
     pub auth_token: Option<String>,
+    pub events: crate::events::EventBus,
 }
 
 /// 错误统一为 JSON { error }，与 TS 侧 detailed result 语义对齐。
@@ -37,6 +38,18 @@ impl<E: std::fmt::Display> From<E> for ApiError {
 
 type ApiResult<T> = Result<Json<T>, ApiError>;
 
+/// 批注变更后广播全量列表（全量替换语义）。
+async fn broadcast_annotations(state: &AppState, book_uuid: &str, book_id: i64) {
+    if let Ok(snap) = Annotations::new(state.pool.clone()).snapshot(book_id).await {
+        state
+            .events
+            .publish(crate::events::EventInput::AnnotationsChanged {
+                book_id: book_uuid.to_string(),
+                annotations: snap.annotations,
+            });
+    }
+}
+
 // ===== Library =====
 
 #[derive(Deserialize)]
@@ -51,10 +64,14 @@ pub async fn import_book(
     State(state): State<AppState>,
     Json(req): Json<ImportRequest>,
 ) -> ApiResult<String> {
-    let lib = Library::new(state.pool);
-    Ok(Json(
-        lib.import_book(&req.path, &req.title, &req.format).await?,
-    ))
+    let lib = Library::new(state.pool.clone());
+    let uuid = lib.import_book(&req.path, &req.title, &req.format).await?;
+    state
+        .events
+        .publish(crate::events::EventInput::BookImported {
+            book_id: uuid.clone(),
+        });
+    Ok(Json(uuid))
 }
 
 pub async fn list_books(State(state): State<AppState>) -> ApiResult<Vec<Book>> {
@@ -95,7 +112,10 @@ pub async fn remove_book(
     State(state): State<AppState>,
     Path(uuid): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    Library::new(state.pool).remove_book(&uuid).await?;
+    Library::new(state.pool.clone()).remove_book(&uuid).await?;
+    state
+        .events
+        .publish(crate::events::EventInput::BookRemoved { book_id: uuid });
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -119,9 +139,15 @@ pub async fn commit_progress(
     Path(uuid): Path<String>,
     Json(req): Json<CommitProgressRequest>,
 ) -> Result<StatusCode, ApiError> {
-    Progress::new(state.pool)
+    Progress::new(state.pool.clone())
         .commit(&uuid, &req.locator, &req.device)
         .await?;
+    state
+        .events
+        .publish(crate::events::EventInput::ProgressChanged {
+            book_id: uuid,
+            locator: req.locator,
+        });
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -160,7 +186,7 @@ pub async fn add_annotation(
     Json(req): Json<AddAnnotationRequest>,
 ) -> ApiResult<Comment> {
     let book_id = book_row_id(&state.pool, &uuid).await?;
-    let comment = Annotations::new(state.pool)
+    let comment = Annotations::new(state.pool.clone())
         .add(
             book_id,
             &NewComment {
@@ -173,6 +199,7 @@ pub async fn add_annotation(
             },
         )
         .await?;
+    broadcast_annotations(&state, &uuid, book_id).await;
     Ok(Json(comment))
 }
 
@@ -182,11 +209,11 @@ pub async fn update_annotation(
     Json(patch): Json<CommentPatch>,
 ) -> ApiResult<Comment> {
     let book_id = book_row_id(&state.pool, &uuid).await?;
-    Ok(Json(
-        Annotations::new(state.pool)
-            .update(book_id, &ann_uuid, &patch)
-            .await?,
-    ))
+    let comment = Annotations::new(state.pool.clone())
+        .update(book_id, &ann_uuid, &patch)
+        .await?;
+    broadcast_annotations(&state, &uuid, book_id).await;
+    Ok(Json(comment))
 }
 
 pub async fn delete_annotation(
@@ -194,9 +221,10 @@ pub async fn delete_annotation(
     Path((uuid, ann_uuid)): Path<(String, String)>,
 ) -> Result<StatusCode, ApiError> {
     let book_id = book_row_id(&state.pool, &uuid).await?;
-    Annotations::new(state.pool)
+    Annotations::new(state.pool.clone())
         .delete(book_id, &ann_uuid)
         .await?;
+    broadcast_annotations(&state, &uuid, book_id).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

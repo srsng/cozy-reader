@@ -7,6 +7,7 @@ export { createLocalPorts, getDeviceId } from './adapters/local';
 export { createCorePorts, isCoreAvailable } from './adapters/core';
 export { createRemotePorts, RemoteClient } from './adapters/remote';
 export type { RemoteConfig } from './adapters/remote';
+export { subscribeRemoteEvents } from './adapters/remoteEvents';
 
 let portsInstance: DomainPorts | null = null;
 

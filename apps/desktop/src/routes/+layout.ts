@@ -5,7 +5,13 @@
 import { Tauri } from '$lib/backend/tauri.js';
 import { databaseLogger } from '$lib/backend/databaseLogger.js';
 import { initializeDatabases } from '@cozy-reader/database';
-import { useCorePortsIfAvailable, setPorts, createRemotePorts } from '$lib/domain';
+import {
+    useCorePortsIfAvailable,
+    setPorts,
+    createRemotePorts,
+    subscribeRemoteEvents,
+    domainEvents
+} from '$lib/domain';
 import { isTauriHost } from '$lib/platform/host';
 import { preloadAssetConverter } from '$lib/platform/assetUrl';
 import { preloadPlatformInfo } from '$lib/apis/platform';
@@ -59,6 +65,8 @@ export async function load({ params }) {
                 );
             }
             setPorts(createRemotePorts(config));
+            // 订阅服务端事件流：其他端的变更实时进入本地读模型
+            subscribeRemoteEvents(config, domainEvents);
             console.log(`App initialized (domain ports: remote ${config.baseUrl})`);
         }
     } catch (error) {

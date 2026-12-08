@@ -4,6 +4,7 @@
 pub mod api;
 pub mod auth;
 pub mod config;
+pub mod events;
 pub mod files;
 
 use api::AppState;
@@ -41,6 +42,7 @@ pub fn build_router(state: AppState, web_root: Option<std::path::PathBuf>) -> Ro
             get(files::download).put(files::upload),
         )
         .route("/search", get(api::search_library))
+        .route("/events", get(events::events_ws))
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
             auth::require_token,
@@ -88,5 +90,6 @@ pub async fn init_state(config: &Config) -> Result<AppState, String> {
         pool,
         storage_root: config.storage_root.clone(),
         auth_token: config.auth_token.clone(),
+        events: events::EventBus::default(),
     })
 }

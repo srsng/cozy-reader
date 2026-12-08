@@ -3,4 +3,4 @@
 /**
  * 批注记录（camelCase 序列化，与 TS Comment 类型对齐）。
  */
-export type Comment = { id: number, uuid: string, externalId: string | null, bookId: number, ownerId: string, content: string, commentType: string, positionInfo: Record<string, unknown> | null, selectedText: string | null, color: string | null, tags: string[], isPrivate: boolean | null, createdAt: number, updatedAt: number, deletedAt: number | null, };
+export type Comment = { id: number, uuid: string, externalId: string | null, bookId: number, ownerId: string, content: string, commentType: import('@cozy-reader/database').CommentType, positionInfo: Record<string, unknown> | null, selectedText: string | null, color: string | null, tags: string[] | null, isPrivate: boolean | null, createdAt: number, updatedAt: number, deletedAt: number | null, };
