@@ -765,8 +765,11 @@ class ReaderStore {
                 );
                 let bookDoc: BookDoc | null = null;
                 if (!isTextFormat) {
+                    // 经端口解析文件来源：桌面得 local-path，web 得服务端 url。
+                    // 直接用 book.path 会在 web 端把裸文件名当本地路径，加载失败。
+                    const source = await getPorts().library.resolveFile(book.uuid);
                     const documentService = new DocumentService();
-                    bookDoc = await documentService.loadBookContent(book);
+                    bookDoc = await documentService.loadBookSource(source);
                 }
 
                 // 更新 BookDataStore

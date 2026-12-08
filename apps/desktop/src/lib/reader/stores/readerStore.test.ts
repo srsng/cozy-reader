@@ -9,12 +9,14 @@ const mocks = vi.hoisted(() => ({
     getProgress: vi.fn(),
     getBookSettings: vi.fn(),
     setBookSettings: vi.fn(),
-    loadBookContent: vi.fn()
+    resolveFile: vi.fn(),
+    loadBookContent: vi.fn(),
+    loadBookSource: vi.fn()
 }));
 
 vi.mock('$lib/domain', () => ({
     getPorts: () => ({
-        library: { updateBook: mocks.updateBook },
+        library: { updateBook: mocks.updateBook, resolveFile: mocks.resolveFile },
         progress: { commitProgress: mocks.commitProgress, getProgress: mocks.getProgress },
         settings: { getBookSettings: mocks.getBookSettings, setBookSettings: mocks.setBookSettings }
     }),
@@ -24,7 +26,8 @@ vi.mock('$lib/domain', () => ({
 vi.mock('../services/DocumentService', () => ({
     DocumentService: vi.fn(function DocumentService() {
         return {
-            loadBookContent: mocks.loadBookContent
+            loadBookContent: mocks.loadBookContent,
+            loadBookSource: mocks.loadBookSource
         };
     })
 }));
@@ -148,6 +151,17 @@ describe('readerStore pending persistence sources', () => {
         mocks.getBookSettings.mockResolvedValue({});
         mocks.setBookSettings.mockReset();
         mocks.setBookSettings.mockResolvedValue(undefined);
+        mocks.resolveFile.mockReset();
+        mocks.resolveFile.mockImplementation(async (uuid: string) => ({
+            kind: 'local-path',
+            path: `D:/books/${uuid}.epub`
+        }));
+        mocks.loadBookSource.mockReset();
+        mocks.loadBookSource.mockResolvedValue({
+            metadata: { title: 'Book', author: 'Author', language: 'en' },
+            dir: '',
+            toc: []
+        });
         mocks.loadBookContent.mockReset();
         mocks.loadBookContent.mockResolvedValue({
             metadata: { title: 'Book', author: 'Author', language: 'en' },
