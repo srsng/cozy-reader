@@ -37,6 +37,15 @@ jobs:
               run: pnpm --filter @cozy-reader/desktop exec paraglide-js compile --project
                   ./project.inlang --outdir ./src/lib/paraglide
 
+            # 远程契约测试需 cozy-server 二进制（缺失则该套件跳过）。
+            # cozy-server 只依赖 cozy-core（无 tauri），故不需要 gtk/webkit 系统库。
+            - uses: dtolnay/rust-toolchain@stable
+
+            - uses: Swatinem/rust-cache@v2
+
+            - name: Build cozy-server for remote contract tests
+              run: cargo build -p cozy-server
+
             - run: pnpm test
 
             - run: pnpm check:desktop

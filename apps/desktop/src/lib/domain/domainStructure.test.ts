@@ -62,4 +62,11 @@ describe('domain 层结构约束', () => {
         expect(coreAdapter).not.toMatch(/@tauri-apps\//);
         expect(coreAdapter).toMatch(/from '\$lib\/backend\/ipc'/);
     });
+
+    it('远程适配器只用 HTTP，不依赖 Tauri（web 端可运行）', () => {
+        const remote = readFileSync(resolve(domainRoot, 'adapters/remote.ts'), 'utf-8');
+        expect(remote).not.toMatch(/@tauri-apps\//);
+        expect(remote).not.toMatch(/\$lib\/backend\/ipc/);
+        expect(remote).toMatch(/\bfetch\(/);
+    });
 });

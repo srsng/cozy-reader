@@ -6,8 +6,10 @@ use ts_rs::TS;
 #[ts(export, export_to = "../../../apps/desktop/src/lib/domain/generated/")]
 pub struct TextQuote {
     pub exact: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub prefix: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub suffix: Option<String>,
 }
@@ -20,12 +22,14 @@ pub struct TextQuote {
 pub enum Locator {
     EpubCfi {
         cfi: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         quote: Option<TextQuote>,
     },
     PdfPage {
         #[ts(type = "number")]
         page: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         rect: Option<[f64; 4]>,
     },
@@ -33,6 +37,7 @@ pub enum Locator {
         chapter: String,
         #[ts(type = "number")]
         offset: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         quote: Option<TextQuote>,
     },
