@@ -70,7 +70,10 @@ export interface SearchQuery {
 
 export interface SearchHit {
     bookId: BookId;
-    locator: Locator;
+    bookTitle: string;
+    /** 章节索引；书内精确位置由客户端 foliate 定位 */
+    sectionIndex: number;
+    sectionLabel: string | null;
     excerpt: string;
 }
 

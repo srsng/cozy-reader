@@ -140,20 +140,10 @@ export class CoreAnnotationPort implements AnnotationPort {
 
 export class CoreSearchPort implements SearchPort {
     async searchLibrary(query: SearchQuery): Promise<SearchHit[]> {
-        const hits = await invoke<
-            Array<{
-                bookId: string;
-                bookTitle: string;
-                sectionIndex: number;
-                sectionLabel: string | null;
-                excerpt: string;
-            }>
-        >('core_search_library', { query: query.query, limit: query.limit ?? 20 });
-        return hits.map((hit) => ({
-            bookId: hit.bookId,
-            locator: { kind: 'text-offset', chapter: String(hit.sectionIndex), offset: 0 },
-            excerpt: hit.excerpt
-        }));
+        return invoke<SearchHit[]>('core_search_library', {
+            query: query.query,
+            limit: query.limit ?? 20
+        });
     }
 }
 

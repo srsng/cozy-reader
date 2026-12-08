@@ -68,11 +68,11 @@ jobs:
             # 分支（tauri-codegen context.rs），该 feature 只由 tauri CLI 在 build 时注入，
             # 本仓库无 crate/插件启用它；tauri-build 也只做条件性 rerun-if-changed。
             # 因此裸 cargo check 无需前端构建产物。
-            - run: cargo check -p cozy-database -p cozy-database-codegen -p cozy-core -p cozy-reader
+            - run: cargo check -p cozy-database -p cozy-database-codegen -p cozy-core -p cozy-server -p cozy-reader
 
             # cozy-core 是宿主无关领域核心：迁移由 codegen 从 Drizzle SQL 生成，
             # 契约测试与宿主无关不变量测试（依赖树禁 tauri/axum）在此运行。
-            - run: cargo test -p cozy-core
+            - run: cargo test -p cozy-core -p cozy-server
 
             # 核心与 plugin-sql 数据库路径对齐（防数据分裂）
             - run: cargo test -p cozy-reader --test db_path_alignment

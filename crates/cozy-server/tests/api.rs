@@ -1,0 +1,323 @@
+use axum::body::Body;
+use axum::http::{header, Request, StatusCode};
+use cozy_server::{build_router, config::Config, init_state};
+use http_body_util::BodyExt;
+use serde_json::{json, Value};
+use tower::ServiceExt;
+
+async fn setup(token: Option<&str>) -> (axum::Router, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let config = Config {
+        bind: "127.0.0.1:0".parse().unwrap(),
+        db_path: dir.path().join("books.db"),
+        storage_root: dir.path().join("books"),
+        web_root: None,
+        auth_token: token.map(str::to_string),
+    };
+    let state = init_state(&config).await.unwrap();
+    (build_router(state, None), dir)
+}
+
+async fn send(app: &axum::Router, req: Request<Body>) -> (StatusCode, Value) {
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let value = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null)
+    };
+    (status, value)
+}
+
+fn post_json(uri: &str, body: Value) -> Request<Body> {
+    Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap()
+}
+
+async fn import(app: &axum::Router) -> String {
+    let (status, uuid) = send(
+        app,
+        post_json(
+            "/api/books",
+            json!({"path": "/a.epub", "title": "A", "format": "epub"}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    uuid.as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn import_and_get_book() {
+    let (app, _dir) = setup(None).await;
+    let uuid = import(&app).await;
+
+    let (status, book) = send(
+        &app,
+        Request::get(format!("/api/books/{uuid}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(book["path"], "/a.epub");
+    assert_eq!(book["ownerId"], "local");
+}
+
+#[tokio::test]
+async fn list_and_soft_delete() {
+    let (app, _dir) = setup(None).await;
+    let uuid = import(&app).await;
+
+    let (_, books) = send(
+        &app,
+        Request::get("/api/books").body(Body::empty()).unwrap(),
+    )
+    .await;
+    assert_eq!(books.as_array().unwrap().len(), 1);
+
+    let (status, _) = send(
+        &app,
+        Request::delete(format!("/api/books/{uuid}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (_, books) = send(
+        &app,
+        Request::get("/api/books").body(Body::empty()).unwrap(),
+    )
+    .await;
+    assert_eq!(books.as_array().unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn progress_roundtrip() {
+    let (app, _dir) = setup(None).await;
+    let uuid = import(&app).await;
+
+    let locator = json!({"kind": "epub-cfi", "cfi": "epubcfi(/6/4!/2)"});
+    let (status, _) = send(
+        &app,
+        post_json(
+            &format!("/api/books/{uuid}/progress"),
+            json!({"locator": locator, "device": "dev-1"}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (_, state) = send(
+        &app,
+        Request::get(format!("/api/books/{uuid}/progress"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(state["locator"]["cfi"], "epubcfi(/6/4!/2)");
+}
+
+#[tokio::test]
+async fn annotation_crud_and_snapshot() {
+    let (app, _dir) = setup(None).await;
+    let uuid = import(&app).await;
+
+    let (status, _) = send(
+        &app,
+        post_json(
+            &format!("/api/books/{uuid}/annotations"),
+            json!({
+                "uuid": "a1",
+                "commentType": "highlight",
+                "locator": {"kind": "epub-cfi", "cfi": "epubcfi(/6/4)"},
+                "selectedText": "text"
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (_, snap) = send(
+        &app,
+        Request::get(format!("/api/books/{uuid}/annotations"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(snap["annotations"].as_array().unwrap().len(), 1);
+
+    // 显式 null 清空
+    let (status, _) = send(
+        &app,
+        Request::put(format!("/api/books/{uuid}/annotations/a1"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({"selectedText": null}).to_string()))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (_, snap) = send(
+        &app,
+        Request::get(format!("/api/books/{uuid}/annotations"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert!(snap["annotations"][0]["selectedText"].is_null());
+
+    let (status, _) = send(
+        &app,
+        Request::delete(format!("/api/books/{uuid}/annotations/a1"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn search_after_indexing() {
+    let (app, _dir) = setup(None).await;
+    let uuid = import(&app).await;
+
+    send(
+        &app,
+        post_json(
+            &format!("/api/books/{uuid}/sections"),
+            json!({"sectionIndex": 0, "sectionLabel": "第一章", "text": "图书馆里的幽灵公主"}),
+        ),
+    )
+    .await;
+
+    let (status, hits) = send(
+        &app,
+        Request::get("/api/search?query=%E5%9B%BE%E4%B9%A6&limit=10")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(hits.as_array().unwrap().len(), 1);
+    assert_eq!(hits[0]["bookId"], uuid);
+}
+
+#[tokio::test]
+async fn missing_book_returns_error_json() {
+    let (app, _dir) = setup(None).await;
+    let (status, body) = send(
+        &app,
+        Request::get("/api/books/missing/progress")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body["error"].as_str().unwrap().contains("not found"));
+}
+
+#[tokio::test]
+async fn token_required_when_configured() {
+    let (app, _dir) = setup(Some("secret")).await;
+
+    // 无 token → 401
+    let (status, _) = send(
+        &app,
+        Request::get("/api/books").body(Body::empty()).unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // 错误 token → 401
+    let (status, _) = send(
+        &app,
+        Request::get("/api/books")
+            .header(header::AUTHORIZATION, "Bearer wrong")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // 正确 token → 200
+    let (status, _) = send(
+        &app,
+        Request::get("/api/books")
+            .header(header::AUTHORIZATION, "Bearer secret")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn file_upload_requires_cloud_policy() {
+    let (app, _dir) = setup(None).await;
+    let uuid = import(&app).await;
+
+    // 默认 local：拒绝上传
+    let (status, body) = send(
+        &app,
+        Request::put(format!("/api/books/{uuid}/file"))
+            .body(Body::from("book bytes"))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body["error"].as_str().unwrap().contains("uploadPolicy"));
+
+    // 切 cloud 后可上传
+    send(
+        &app,
+        Request::patch(format!("/api/books/{uuid}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({"uploadPolicy": "cloud"}).to_string()))
+            .unwrap(),
+    )
+    .await;
+
+    let (status, _) = send(
+        &app,
+        Request::put(format!("/api/books/{uuid}/file"))
+            .body(Body::from("book bytes"))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (status, bytes) = {
+        let res = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/api/books/{uuid}/file"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = res.status();
+        let b = res.into_body().collect().await.unwrap().to_bytes();
+        (status, b)
+    };
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(&bytes[..], b"book bytes");
+
+    // contentHash 已记录
+    let (_, book) = send(
+        &app,
+        Request::get(format!("/api/books/{uuid}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert!(book["contentHash"].as_str().unwrap().len() == 16);
+    assert_eq!(book["fileSize"], 10);
+}
