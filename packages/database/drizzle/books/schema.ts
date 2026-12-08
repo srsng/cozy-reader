@@ -246,6 +246,39 @@ export const deviceProgress = sqliteTable(
 );
 
 /**
+ * 任务队列：导入/索引/TTS。任务状态即事件，失败可见，重启可恢复。
+ */
+export const tasks = sqliteTable(
+    'tasks',
+    {
+        id: text('id').primaryKey(),
+        ownerId: text('owner_id').notNull().default(LOCAL_OWNER),
+        /** import | index | tts */
+        kind: text('kind').notNull(),
+        /** queued | running | done | failed */
+        state: text('state', { enum: ['queued', 'running', 'done', 'failed'] })
+            .notNull()
+            .default('queued'),
+        /** 关联书籍 uuid（可空：全局任务） */
+        bookId: text('book_id'),
+        /** 失败原因（detailed result，不静默吞错） */
+        error: text('error'),
+        /** 进度 0..1（可空表示未知） */
+        progress: real('progress'),
+        createdAt: integer('created_at').notNull(),
+        updatedAt: integer('updated_at').notNull()
+    },
+    (table) => [
+        check(
+            'tasks_state_check',
+            sql.raw(`"tasks"."state" IN ('queued', 'running', 'done', 'failed')`)
+        ),
+        index('idx_tasks_owner_state').on(table.ownerId, table.state),
+        index('idx_tasks_book').on(table.bookId)
+    ]
+);
+
+/**
  * W3C Web Annotation 风格文本选择器，用于 CFI 失效后的重锚定。
  */
 export interface TextQuote {

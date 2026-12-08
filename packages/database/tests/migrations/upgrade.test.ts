@@ -331,6 +331,31 @@ describe('books 迁移升级路径', () => {
         db.close();
     });
 
+    it('0003 新增 tasks 表，state CHECK 拒绝非法值', () => {
+        const db = freshDb();
+        for (const f of [
+            '0000_init_schema.sql',
+            '0001_identity_and_ownership.sql',
+            '0002_sync_op_log.sql',
+            '0003_tasks.sql'
+        ]) {
+            applyMigration(db, loadMigration(f));
+        }
+        const tables = db
+            .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+            .all()
+            .map((t) => (t as { name: string }).name);
+        expect(tables).toContain('tasks');
+
+        const insert = db.prepare(
+            'INSERT INTO tasks(id,kind,state,created_at,updated_at) VALUES(?,?,?,?,?)'
+        );
+        insert.run('t1', 'index', 'queued', 1, 1);
+        expect(() => insert.run('t2', 'index', 'bogus', 1, 1)).toThrow();
+        expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+        db.close();
+    });
+
     it('0001 重复应用会失败（迁移不可幂等，由 sqlx 版本表保证只应用一次）', () => {
         const db = freshDb();
         applyMigration(db, loadMigration('0000_init_schema.sql'));

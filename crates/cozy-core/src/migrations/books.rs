@@ -28,5 +28,12 @@ pub fn books_migrations() -> Vec<Migration> {
             Cow::Borrowed(include_str!("../../../../packages/database/drizzle/books/migrations/0002_sync_op_log.sql")),
             false,
         ),
+        Migration::new(
+            3,
+            Cow::Borrowed("tasks"),
+            MigrationType::Simple,
+            Cow::Borrowed(include_str!("../../../../packages/database/drizzle/books/migrations/0003_tasks.sql")),
+            false,
+        ),
     ]
 }

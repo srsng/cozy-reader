@@ -22,6 +22,13 @@
       "when": 1796735734686,
       "tag": "0002_sync_op_log",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796736641070,
+      "tag": "0003_tasks",
+      "breakpoints": true
     }
   ]
 }

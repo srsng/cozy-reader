@@ -13,6 +13,7 @@ pub mod progress;
 pub mod search;
 pub mod storage;
 pub mod sync;
+pub mod tasks;
 
 pub use annotation::{
     AnnotationError, AnnotationSnapshot, Annotations, Comment, CommentPatch, NewComment,
@@ -24,3 +25,4 @@ pub use progress::{Progress, ProgressError, ProgressState};
 pub use search::{Search, SearchError, SearchHit};
 pub use storage::open_books_pool;
 pub use sync::{NewSyncOp, Sync, SyncError, SyncOp};
+pub use tasks::{Task, TaskError, TaskSnapshot, Tasks};
