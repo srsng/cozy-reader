@@ -8,6 +8,7 @@ pub mod locator;
 /// 由 build.rs 经 cozy-database-codegen 从 Drizzle SQL 生成，请勿手动修改。
 pub mod migrations;
 pub mod progress;
+pub mod search;
 pub mod storage;
 
 pub use annotation::{
@@ -17,4 +18,5 @@ pub use identity::{new_uuid, LOCAL_OWNER, UPLOAD_CLOUD, UPLOAD_LOCAL};
 pub use library::{Book, BookPatch, Library, LibraryError};
 pub use locator::{Locator, TextQuote};
 pub use progress::{Progress, ProgressError, ProgressState};
+pub use search::{Search, SearchError, SearchHit};
 pub use storage::open_books_pool;
