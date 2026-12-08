@@ -8,6 +8,19 @@ fn push_notes(code: &mut String) {
     );
 }
 
+/// 仅在内容变化时写入，避免无限重编译。
+///
+/// 无条件调用 `fs::write` 会更新文件 mtime，
+/// 导致 watcher重启构建又会再次生成文件，形成无限重编译。
+fn write_if_changed(path: &Path, contents: &str) -> std::io::Result<()> {
+    if let Ok(existing) = fs::read_to_string(path) {
+        if existing == contents {
+            return Ok(());
+        }
+    }
+    fs::write(path, contents)
+}
+
 /// 设置 rerun-if-changed 指令，监听迁移目录变化
 pub fn setup_rerun_if_changed(project_root: &Path) {
     println!("cargo:rerun-if-changed=src/config.rs");
@@ -274,12 +287,12 @@ pub fn generate_core_migrations(project_root: &Path) -> Result<(), Box<dyn std::
         }
         let code =
             generate_sqlx_migration_code(db_name, &migrations, project_root, "src/migrations")?;
-        fs::write(out_dir.join(format!("{}.rs", db_name)), code)?;
+        write_if_changed(&out_dir.join(format!("{}.rs", db_name)), &code)?;
         mod_code.push_str(&format!("pub mod {};\n", db_name));
         println!("生成 cozy-core 迁移: {}", db_name);
     }
 
-    fs::write(out_dir.join("mod.rs"), mod_code)?;
+    write_if_changed(&out_dir.join("mod.rs"), &mod_code)?;
     println!("✅ cozy-core 迁移模块生成完成");
     Ok(())
 }
@@ -301,7 +314,7 @@ pub fn generate_all_db_modules(project_root: &Path) -> Result<(), Box<dyn std::e
         let mod_code = generate_db_mod_code(&databases);
         let mod_file = db_src_dir.join("mod.rs");
         fs::create_dir_all(&db_src_dir)?;
-        fs::write(&mod_file, mod_code)?;
+        write_if_changed(&mod_file, &mod_code)?;
         println!("生成空的 mod.rs: {:?}", mod_file);
         return Ok(());
     }
@@ -330,14 +343,14 @@ pub fn generate_all_db_modules(project_root: &Path) -> Result<(), Box<dyn std::e
         let module_code = generate_db_module_code(db_name, &migrations, project_root, &db_src_dir)?;
         let module_file = db_src_dir.join(format!("{}.rs", db_name));
 
-        fs::write(&module_file, module_code)?;
+        write_if_changed(&module_file, &module_code)?;
         println!("生成: {:?}", module_file);
     }
 
     // 最后生成 mod.rs（必须在所有模块文件生成之后）
     let mod_code = generate_db_mod_code(&databases);
     let mod_file = db_src_dir.join("mod.rs");
-    fs::write(&mod_file, mod_code)?;
+    write_if_changed(&mod_file, &mod_code)?;
     println!("生成: {:?}", mod_file);
 
     println!("✅ db 模块生成完成");
