@@ -1,0 +1,194 @@
+import { invoke } from '$lib/backend/ipc';
+import { domainEvents } from '../events/bus';
+import type {
+    AnnotationOp,
+    AnnotationPort,
+    AnnotationSnapshot,
+    Book,
+    BookId,
+    BookPatch,
+    BookQuery,
+    DeviceId,
+    FileSource,
+    LibraryPort,
+    Locator,
+    ProgressPort,
+    ProgressState,
+    SearchHit,
+    SearchPort,
+    SearchQuery,
+    SettingsPort,
+    SettingsPatch
+} from '../ports';
+import type { Comment } from '../generated/Comment';
+import type { CommentPatch } from '../generated/CommentPatch';
+
+/**
+ * Rust 核心适配器：经 Tauri command 调用 cozy-core。
+ * 与本地 TS 适配器实现同一端口契约（contract.test.ts 同一套件）。
+ * 事件仍由进程内 bus 发出；阶段 2 后期改由核心经 channel 推送。
+ */
+export class CoreLibraryPort implements LibraryPort {
+    async importBook(source: FileSource, meta?: { title?: string }): Promise<BookId> {
+        if (source.kind !== 'local-path') {
+            throw new Error('Core adapter only supports local-path import');
+        }
+        const name = source.path.split(/[\\/]/).pop() ?? 'book';
+        const ext = name.split('.').pop()?.toLowerCase() ?? '';
+        const uuid = await invoke<string>('core_import_book', {
+            path: source.path,
+            title: meta?.title ?? name,
+            format: ext
+        });
+        domainEvents.publish({ type: 'book_imported', bookId: uuid });
+        return uuid;
+    }
+
+    async listBooks(_query?: BookQuery): Promise<Book[]> {
+        return invoke<Book[]>('core_list_books');
+    }
+
+    async getBook(id: BookId): Promise<Book | null> {
+        return invoke<Book | null>('core_get_book', { uuid: id });
+    }
+
+    async getBookByPath(path: string): Promise<Book | null> {
+        return invoke<Book | null>('core_get_book_by_path', { path });
+    }
+
+    async updateBook(id: BookId, patch: BookPatch): Promise<void> {
+        await invoke<void>('core_update_book', { uuid: id, patch });
+    }
+
+    async removeBook(id: BookId): Promise<void> {
+        await invoke<void>('core_remove_book', { uuid: id });
+        domainEvents.publish({ type: 'book_removed', bookId: id });
+    }
+
+    async resolveFile(id: BookId): Promise<FileSource> {
+        const book = await this.getBook(id);
+        if (!book) throw new Error(`Book not found: ${id}`);
+        return { kind: 'local-path', path: book.path };
+    }
+}
+
+export class CoreProgressPort implements ProgressPort {
+    async getProgress(id: BookId): Promise<ProgressState> {
+        return invoke<ProgressState>('core_get_progress', { uuid: id });
+    }
+
+    async commitProgress(id: BookId, locator: Locator, device: DeviceId): Promise<void> {
+        await invoke<void>('core_commit_progress', { uuid: id, locator, device });
+        domainEvents.publish({ type: 'progress_changed', bookId: id, locator });
+    }
+}
+
+async function bookRowId(id: BookId): Promise<number> {
+    const book = await invoke<Book | null>('core_get_book', { uuid: id });
+    if (!book) throw new Error(`Book not found: ${id}`);
+    return book.id;
+}
+
+export class CoreAnnotationPort implements AnnotationPort {
+    async snapshot(id: BookId): Promise<AnnotationSnapshot> {
+        return invoke<AnnotationSnapshot>('core_annotation_snapshot', {
+            book_id: await bookRowId(id)
+        });
+    }
+
+    async applyOp(id: BookId, op: AnnotationOp): Promise<AnnotationSnapshot> {
+        const bookId = await bookRowId(id);
+
+        if (op.op === 'add') {
+            await invoke<Comment>('core_annotation_add', {
+                book_id: bookId,
+                uuid: op.uuid,
+                comment_type: op.commentType,
+                locator: op.locator,
+                selected_text: op.selectedText ?? null,
+                content: op.content ?? '',
+                color: op.color ?? null
+            });
+        } else if (op.op === 'delete') {
+            await invoke<void>('core_annotation_delete', { book_id: bookId, uuid: op.uuid });
+        } else {
+            const patch: CommentPatch = {
+                content: op.patch.content ?? null,
+                commentType: op.patch.commentType ?? null,
+                locator: op.patch.locator ?? null,
+                selectedText: op.patch.selectedText ?? null,
+                color: op.patch.color ?? null
+            };
+            await invoke<Comment>('core_annotation_update', {
+                book_id: bookId,
+                uuid: op.uuid,
+                patch
+            });
+        }
+
+        const snap = await invoke<AnnotationSnapshot>('core_annotation_snapshot', {
+            book_id: bookId
+        });
+        const event = domainEvents.publish({
+            type: 'annotations_changed',
+            bookId: id,
+            annotations: snap.annotations
+        });
+        return { seq: event.seq, annotations: snap.annotations };
+    }
+}
+
+export class CoreSearchPort implements SearchPort {
+    async searchLibrary(query: SearchQuery): Promise<SearchHit[]> {
+        const hits = await invoke<
+            Array<{
+                bookId: string;
+                bookTitle: string;
+                sectionIndex: number;
+                sectionLabel: string | null;
+                excerpt: string;
+            }>
+        >('core_search_library', { query: query.query, limit: query.limit ?? 20 });
+        return hits.map((hit) => ({
+            bookId: hit.bookId,
+            locator: { kind: 'text-offset', chapter: String(hit.sectionIndex), offset: 0 },
+            excerpt: hit.excerpt
+        }));
+    }
+}
+
+export class CoreSettingsPort implements SettingsPort {
+    async getBookSettings(id: BookId): Promise<SettingsPatch> {
+        const book = await invoke<Book | null>('core_get_book', { uuid: id });
+        if (!book) throw new Error(`Book not found: ${id}`);
+        return (book.readerSettings as SettingsPatch) ?? {};
+    }
+
+    async setBookSettings(id: BookId, patch: SettingsPatch): Promise<void> {
+        const current = await this.getBookSettings(id);
+        await invoke<void>('core_update_book', {
+            uuid: id,
+            patch: { readerSettings: { ...current, ...patch } }
+        });
+    }
+}
+
+export function createCorePorts() {
+    return {
+        library: new CoreLibraryPort(),
+        progress: new CoreProgressPort(),
+        annotations: new CoreAnnotationPort(),
+        search: new CoreSearchPort(),
+        settings: new CoreSettingsPort(),
+        events: domainEvents
+    };
+}
+
+/** 探测 Rust 核心是否可用（不可用时回退 TS 本地适配器）。 */
+export async function isCoreAvailable(): Promise<boolean> {
+    try {
+        return await invoke<boolean>('core_available');
+    } catch {
+        return false;
+    }
+}

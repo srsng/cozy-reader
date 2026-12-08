@@ -5,6 +5,7 @@
 import { Tauri } from '$lib/backend/tauri.js';
 import { databaseLogger } from '$lib/backend/databaseLogger.js';
 import { initializeDatabases } from '@cozy-reader/database';
+import { useCorePortsIfAvailable } from '$lib/domain';
 
 import type { UserSettings } from '$lib/settings/index';
 import { loadUserSettings } from '$lib/stores/userSettings';
@@ -41,7 +42,9 @@ export async function load({ params }) {
     try {
         // 初始化数据库（包含一致性检查）
         await initializeDatabases({ logger: databaseLogger });
-        console.log('App initialized in +layout.ts');
+        // Rust 核心可用则切换端口实现；不可用保持本地 TS 适配器（离线优先）
+        const usingCore = await useCorePortsIfAvailable();
+        console.log(`App initialized in +layout.ts (domain ports: ${usingCore ? 'rust' : 'ts'})`);
     } catch (error) {
         console.error('Failed to init App:', error);
         throw error;

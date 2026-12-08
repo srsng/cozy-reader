@@ -864,6 +864,7 @@ name = "cozy-reader"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "cozy-core",
  "cozy-database",
  "glob",
  "log",
@@ -871,6 +872,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "sqlx",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",

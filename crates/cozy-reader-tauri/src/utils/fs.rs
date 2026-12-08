@@ -1,4 +1,3 @@
-
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -77,7 +76,9 @@ pub fn detect_file_format(path: &str) -> Result<FileInfo, String> {
     // 读取文件前 3KB（mimetype-detector 只需要这么多）
     let mut file = File::open(path).map_err(|e| format!("无法打开文件: {}", e))?;
     let mut buffer = vec![0u8; 3072];
-    let bytes_read = file.read(&mut buffer).map_err(|e| format!("无法读取文件: {}", e))?;
+    let bytes_read = file
+        .read(&mut buffer)
+        .map_err(|e| format!("无法读取文件: {}", e))?;
     buffer.truncate(bytes_read);
 
     // 检测 MIME 类型
@@ -101,4 +102,3 @@ pub fn detect_file_format(path: &str) -> Result<FileInfo, String> {
         is_text,
     })
 }
-

@@ -24,14 +24,18 @@ function relative(file: string): string {
 
 describe('domain 层结构约束', () => {
     const files = collectImplementationFiles(domainRoot);
+    // 端口接口层必须宿主无关；适配器层允许经 ipc 封装调用宿主
+    const portFiles = files.filter((file) => relative(file).startsWith('ports/'));
 
     it('端口层禁止依赖 Tauri（@tauri-apps/）', () => {
-        const offenders = files.filter((file) => /@tauri-apps\//.test(readFileSync(file, 'utf-8')));
+        const offenders = portFiles.filter((file) =>
+            /@tauri-apps\//.test(readFileSync(file, 'utf-8'))
+        );
         expect(offenders.map(relative)).toEqual([]);
     });
 
     it('端口层禁止依赖 HTTP/fetch（远程适配器阶段 3 才引入）', () => {
-        const offenders = files.filter((file) => {
+        const offenders = portFiles.filter((file) => {
             const source = readFileSync(file, 'utf-8');
             return /\bfetch\(|new WebSocket|XMLHttpRequest/.test(source);
         });
@@ -42,5 +46,20 @@ describe('domain 层结构约束', () => {
         const portsIndex = readFileSync(resolve(domainRoot, 'ports/index.ts'), 'utf-8');
         expect(portsIndex).not.toMatch(/\bclass\b/);
         expect(portsIndex).not.toMatch(/\bfunction\b/);
+    });
+
+    it('适配器不直连服务层（BookService/CommentService 只允许本地过渡适配器）', () => {
+        const offenders = files.filter((file) => {
+            const rel = relative(file);
+            if (rel === 'adapters/local.ts') return false;
+            return /\b(?:BookService|CommentService)\./.test(readFileSync(file, 'utf-8'));
+        });
+        expect(offenders.map(relative)).toEqual([]);
+    });
+
+    it('核心适配器经 ipc 封装调用，不直接 import @tauri-apps', () => {
+        const coreAdapter = readFileSync(resolve(domainRoot, 'adapters/core.ts'), 'utf-8');
+        expect(coreAdapter).not.toMatch(/@tauri-apps\//);
+        expect(coreAdapter).toMatch(/from '\$lib\/backend\/ipc'/);
     });
 });
