@@ -19,6 +19,18 @@ pub fn books_migrations() -> Vec<Migration> {
             sql: include_str!("../../../../packages/database/drizzle/books/migrations/0001_identity_and_ownership.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 2,
+            description: "sync_op_log",
+            sql: include_str!("../../../../packages/database/drizzle/books/migrations/0002_sync_op_log.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 3,
+            description: "tasks",
+            sql: include_str!("../../../../packages/database/drizzle/books/migrations/0003_tasks.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
