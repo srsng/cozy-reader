@@ -314,15 +314,30 @@ pub async fn index_section(
     Path(uuid): Path<String>,
     Json(req): Json<IndexSectionRequest>,
 ) -> Result<StatusCode, ApiError> {
-    Search::new(state.pool)
+    // 索引是任务：状态落库，失败可见（原先失败仅返回错误，无痕迹）
+    let tasks = cozy_core::Tasks::new(state.pool.clone());
+    let task_id = tasks.submit("index", Some(&uuid)).await?;
+    tasks.mark_running(&task_id).await?;
+
+    match Search::new(state.pool.clone())
         .index_section(
             &uuid,
             req.section_index,
             req.section_label.as_deref(),
             &req.text,
         )
-        .await?;
-    Ok(StatusCode::NO_CONTENT)
+        .await
+    {
+        Ok(()) => {
+            tasks.mark_done(&task_id).await?;
+            Ok(StatusCode::NO_CONTENT)
+        }
+        Err(e) => {
+            let message = e.to_string();
+            tasks.mark_failed(&task_id, &message).await?;
+            Err(ApiError(message))
+        }
+    }
 }
 
 // ===== Sync =====
@@ -374,4 +389,32 @@ pub async fn device_locators(
 pub struct DeviceLocator {
     pub device: String,
     pub locator: cozy_core::Locator,
+}
+
+// ===== Tasks =====
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmitTaskRequest {
+    pub kind: String,
+    pub book_id: Option<String>,
+}
+
+pub async fn submit_task(
+    State(state): State<AppState>,
+    Json(req): Json<SubmitTaskRequest>,
+) -> ApiResult<String> {
+    let id = cozy_core::Tasks::new(state.pool)
+        .submit(&req.kind, req.book_id.as_deref())
+        .await?;
+    Ok(Json(id))
+}
+
+pub async fn task_snapshot(State(state): State<AppState>) -> ApiResult<cozy_core::TaskSnapshot> {
+    Ok(Json(cozy_core::Tasks::new(state.pool).snapshot().await?))
+}
+
+/// 未完成任务（客户端重启后恢复）。
+pub async fn pending_tasks(State(state): State<AppState>) -> ApiResult<Vec<cozy_core::Task>> {
+    Ok(Json(cozy_core::Tasks::new(state.pool).pending().await?))
 }

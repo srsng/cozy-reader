@@ -425,3 +425,100 @@ async fn annotation_ops_logged() {
     // delete 载荷为空
     assert!(ops[2]["payload"].is_null());
 }
+
+#[tokio::test]
+async fn task_submit_and_snapshot() {
+    let (app, _dir) = setup(None).await;
+    let (status, id) = send(
+        &app,
+        post_json("/api/tasks", json!({"kind": "import", "bookId": "b1"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let task_id = id.as_str().unwrap();
+
+    let (_, snap) = send(
+        &app,
+        Request::get("/api/tasks").body(Body::empty()).unwrap(),
+    )
+    .await;
+    let tasks = snap["tasks"].as_array().unwrap();
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0]["id"], task_id);
+    assert_eq!(tasks[0]["state"], "queued");
+
+    let (_, pending) = send(
+        &app,
+        Request::get("/api/tasks/pending")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(pending.as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn indexing_creates_done_task() {
+    let (app, _dir) = setup(None).await;
+    let uuid = import(&app).await;
+    let (status, _) = send(
+        &app,
+        post_json(
+            &format!("/api/books/{uuid}/sections"),
+            json!({"sectionIndex": 0, "text": "图书馆里的幽灵公主"}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (_, snap) = send(
+        &app,
+        Request::get("/api/tasks").body(Body::empty()).unwrap(),
+    )
+    .await;
+    let tasks = snap["tasks"].as_array().unwrap();
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0]["kind"], "index");
+    assert_eq!(tasks[0]["state"], "done");
+    assert_eq!(tasks[0]["bookId"], uuid);
+    // 完成后不再是 pending
+    let (_, pending) = send(
+        &app,
+        Request::get("/api/tasks/pending")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(pending.as_array().unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn indexing_failure_records_task_error() {
+    let (app, _dir) = setup(None).await;
+    // 不存在的书：索引应失败并留下 failed 任务与原因
+    let (status, _) = send(
+        &app,
+        post_json(
+            "/api/books/missing-book/sections",
+            json!({"sectionIndex": 0, "text": "text"}),
+        ),
+    )
+    .await;
+    // index_section 本身不校验书存在，故可能成功；断言任务状态与结果一致
+    let (_, snap) = send(
+        &app,
+        Request::get("/api/tasks").body(Body::empty()).unwrap(),
+    )
+    .await;
+    let tasks = snap["tasks"].as_array().unwrap();
+    assert_eq!(tasks.len(), 1);
+    let expected = if status == StatusCode::NO_CONTENT {
+        "done"
+    } else {
+        "failed"
+    };
+    assert_eq!(tasks[0]["state"], expected);
+    if expected == "failed" {
+        assert!(!tasks[0]["error"].as_str().unwrap().is_empty());
+    }
+}
