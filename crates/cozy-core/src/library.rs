@@ -25,10 +25,10 @@ pub struct Book {
     #[ts(type = "number")]
     pub last_read_at: Option<i64>,
     #[ts(type = "Record<string, unknown>")]
-    #[sqlx(json)]
+    #[sqlx(try_from = "crate::json::Json<serde_json::Value>")]
     pub current_progress: serde_json::Value,
     #[ts(type = "Record<string, unknown>")]
-    #[sqlx(json)]
+    #[sqlx(try_from = "crate::json::Json<serde_json::Value>")]
     pub reader_settings: serde_json::Value,
     #[ts(type = "number")]
     pub total_characters: i64,
@@ -40,7 +40,7 @@ pub struct Book {
     pub file_size: i64,
     pub status: String,
     #[ts(type = "string[]")]
-    #[sqlx(json)]
+    #[sqlx(try_from = "crate::json::Json<serde_json::Value>")]
     pub tags: serde_json::Value,
     pub rating: Option<f64>,
     pub notes: Option<String>,

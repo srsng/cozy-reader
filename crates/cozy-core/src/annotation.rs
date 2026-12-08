@@ -19,12 +19,12 @@ pub struct Comment {
     pub content: String,
     pub comment_type: String,
     #[ts(type = "Record<string, unknown> | null")]
-    #[sqlx(json)]
+    #[sqlx(try_from = "crate::json::Json<Option<serde_json::Value>>")]
     pub position_info: Option<serde_json::Value>,
     pub selected_text: Option<String>,
     pub color: Option<String>,
     #[ts(type = "string[]")]
-    #[sqlx(json)]
+    #[sqlx(try_from = "crate::json::Json<serde_json::Value>")]
     pub tags: serde_json::Value,
     #[ts(type = "boolean | null")]
     pub is_private: Option<bool>,

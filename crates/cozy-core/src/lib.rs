@@ -3,6 +3,7 @@
 
 pub mod annotation;
 pub mod identity;
+pub mod json;
 pub mod library;
 pub mod locator;
 /// 由 build.rs 经 cozy-database-codegen 从 Drizzle SQL 生成，请勿手动修改。

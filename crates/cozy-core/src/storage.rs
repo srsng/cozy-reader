@@ -11,6 +11,8 @@ pub async fn open_books_pool(path: &str) -> Result<SqlitePool, sqlx::Error> {
     let options = SqliteConnectOptions::from_str(path)?
         .create_if_missing(true)
         .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+        // 桌面过渡期与 plugin-sql 池同写一个文件，显式 busy_timeout 避免锁冲突
+        .busy_timeout(std::time::Duration::from_secs(5))
         .foreign_keys(true);
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
