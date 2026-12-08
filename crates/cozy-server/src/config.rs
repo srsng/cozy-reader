@@ -23,15 +23,19 @@ impl Config {
             .and_then(|s| s.parse().ok())
             .unwrap_or_else(|| SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8787));
 
+        // 数据目录：默认放用户数据目录，不污染仓库工作区
         let data_dir = std::env::var("COZY_DATA_DIR")
             .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("./cozy-data"));
+            .unwrap_or_else(|_| default_data_dir());
 
         Self {
             bind,
             db_path: data_dir.join("books.db"),
             storage_root: data_dir.join("books"),
-            web_root: std::env::var("COZY_WEB_ROOT").ok().map(PathBuf::from),
+            web_root: std::env::var("COZY_WEB_ROOT")
+                .ok()
+                .map(PathBuf::from)
+                .or_else(discover_web_root),
             auth_token: std::env::var("COZY_AUTH_TOKEN")
                 .ok()
                 .filter(|s| !s.is_empty()),
@@ -52,4 +56,38 @@ impl Config {
         }
         Ok(())
     }
+}
+
+/// 默认数据目录：与桌面同源的 OS 数据目录（Windows %APPDATA%，其余 XDG/HOME）。
+/// 独立于桌面子目录，避免两个宿主写同一 SQLite 文件。
+fn default_data_dir() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share"))
+        });
+    match base {
+        Some(base) => base.join("cozy-reader-server"),
+        // 兜底：仍不落仓库工作区
+        None => std::env::temp_dir().join("cozy-reader-server"),
+    }
+}
+
+/// 自动发现前端构建产物，让 `cargo run -p cozy-server` 开箱即用
+/// （原先不设 COZY_WEB_ROOT 就只暴露 API，访问 / 返回 404）。
+fn discover_web_root() -> Option<PathBuf> {
+    // 相对 crate 目录：crates/cozy-server -> 仓库根 -> apps/desktop/build
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest.parent()?.parent()?;
+    let candidate = repo_root.join("apps").join("desktop").join("build");
+    if candidate.join("index.html").is_file() {
+        return Some(candidate);
+    }
+    // 也支持从当前工作目录运行
+    let cwd_candidate = PathBuf::from("apps/desktop/build");
+    if cwd_candidate.join("index.html").is_file() {
+        return Some(cwd_candidate);
+    }
+    None
 }

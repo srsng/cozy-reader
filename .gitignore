@@ -12,6 +12,9 @@ dist
 target
 .turbo
 
+# 服务端本地数据（默认已改到 OS 数据目录，此处兜底旧路径）
+/cozy-data/
+
 # OS
 .DS_Store
 Thumbs.db

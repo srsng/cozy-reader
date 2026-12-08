@@ -45,3 +45,23 @@ fn lan_address_without_token_rejected() {
     let c = config("192.168.1.10:8787", None);
     assert!(c.validate().is_err(), "局域网地址必须要求 token");
 }
+
+/// 默认数据目录不得落在仓库工作区（原先 ./cozy-data 污染工作区）。
+#[test]
+fn default_data_dir_outside_repo() {
+    let c = Config::from_env();
+    let repo_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    // 显式 COZY_DATA_DIR 时尊重用户设置，此断言只针对默认路径形态
+    if std::env::var_os("COZY_DATA_DIR").is_none() {
+        assert!(
+            !c.db_path.starts_with(&repo_root),
+            "默认数据目录不应在仓库内: {:?}",
+            c.db_path
+        );
+    }
+}
