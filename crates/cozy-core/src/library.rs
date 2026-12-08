@@ -52,28 +52,48 @@ pub struct Book {
     pub deleted_at: Option<i64>,
 }
 
-/// 书籍更新补丁（None 字段不更新）。
+/// 书籍更新补丁。三态语义：
+/// 外层 None（字段缺省）=不改；Some(None)（显式 null）=清空；Some(Some(v))=设置。
+/// 可空列用双层 Option；非空列（title/status/upload_policy）单层即可。
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 #[ts(export, export_to = "../../../apps/desktop/src/lib/domain/generated/")]
 pub struct BookPatch {
+    #[ts(optional)]
     pub title: Option<String>,
-    pub author: Option<String>,
-    pub cover: Option<String>,
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "string | null")]
+    pub author: Option<Option<String>>,
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "string | null")]
+    pub cover: Option<Option<String>>,
+    #[ts(optional)]
     pub status: Option<String>,
-    pub rating: Option<f64>,
-    pub notes: Option<String>,
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "number | null")]
+    pub rating: Option<Option<f64>>,
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "string | null")]
+    pub notes: Option<Option<String>>,
+    #[ts(optional)]
     pub upload_policy: Option<String>,
-    pub content_hash: Option<String>,
-    #[ts(type = "number")]
-    pub last_read_at: Option<i64>,
-    pub current_progress: Option<serde_json::Value>,
-    pub reader_settings: Option<serde_json::Value>,
-    #[ts(type = "number")]
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "string | null")]
+    pub content_hash: Option<Option<String>>,
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "number | null")]
+    pub last_read_at: Option<Option<i64>>,
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "Record<string, unknown> | null")]
+    pub current_progress: Option<Option<serde_json::Value>>,
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "Record<string, unknown> | null")]
+    pub reader_settings: Option<Option<serde_json::Value>>,
+    #[ts(optional, type = "number")]
     pub read_characters: Option<i64>,
-    #[ts(type = "number")]
+    #[ts(optional, type = "number")]
     pub reading_time: Option<i64>,
-    #[ts(type = "number")]
+    #[ts(optional, type = "number")]
     pub file_size: Option<i64>,
 }
 
@@ -162,23 +182,26 @@ impl Library {
             .await?
             .ok_or_else(|| LibraryError::NotFound(uuid.to_string()))?;
 
+        // 三态：外层 None 保留原值；Some(inner) 采用 inner（含 None=清空）
         let title = patch.title.clone().unwrap_or(book.title);
-        let author = patch.author.clone().or(book.author);
-        let cover = patch.cover.clone().or(book.cover);
+        let author = patch.author.clone().unwrap_or(book.author);
+        let cover = patch.cover.clone().unwrap_or(book.cover);
         let status = patch.status.clone().unwrap_or(book.status);
-        let rating = patch.rating.or(book.rating);
-        let notes = patch.notes.clone().or(book.notes);
+        let rating = patch.rating.unwrap_or(book.rating);
+        let notes = patch.notes.clone().unwrap_or(book.notes);
         let upload_policy = patch.upload_policy.clone().unwrap_or(book.upload_policy);
-        let content_hash = patch.content_hash.clone().or(book.content_hash);
-        let last_read_at = patch.last_read_at.or(book.last_read_at);
+        let content_hash = patch.content_hash.clone().unwrap_or(book.content_hash);
+        let last_read_at = patch.last_read_at.unwrap_or(book.last_read_at);
         let current_progress = patch
             .current_progress
             .clone()
-            .unwrap_or(book.current_progress);
+            .unwrap_or(Some(book.current_progress))
+            .unwrap_or(serde_json::Value::Null);
         let reader_settings = patch
             .reader_settings
             .clone()
-            .unwrap_or(book.reader_settings);
+            .unwrap_or(Some(book.reader_settings))
+            .unwrap_or(serde_json::Value::Null);
         let read_characters = patch.read_characters.unwrap_or(book.read_characters);
         let reading_time = patch.reading_time.unwrap_or(book.reading_time);
         let file_size = patch.file_size.unwrap_or(book.file_size);

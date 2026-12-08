@@ -4,4 +4,4 @@ import type { Locator } from "./Locator";
 /**
  * 批注更新补丁（None 字段不更新）。
  */
-export type CommentPatch = { content: string | null, commentType: string | null, locator: Locator | null, selectedText: string | null, color: string | null, };
+export type CommentPatch = { content?: string, commentType?: string, locator?: Locator, selectedText?: string | null, color?: string | null, };

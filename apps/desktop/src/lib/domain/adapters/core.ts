@@ -112,13 +112,13 @@ export class CoreAnnotationPort implements AnnotationPort {
         } else if (op.op === 'delete') {
             await invoke<void>('core_annotation_delete', { book_id: bookId, uuid: op.uuid });
         } else {
-            const patch: CommentPatch = {
-                content: op.patch.content ?? null,
-                commentType: op.patch.commentType ?? null,
-                locator: op.patch.locator ?? null,
-                selectedText: op.patch.selectedText ?? null,
-                color: op.patch.color ?? null
-            };
+            // 三态：undefined 字段省略（不改），显式 null 才清空
+            const patch: CommentPatch = {};
+            if (op.patch.content !== undefined) patch.content = op.patch.content;
+            if (op.patch.commentType !== undefined) patch.commentType = op.patch.commentType;
+            if (op.patch.locator !== undefined) patch.locator = op.patch.locator;
+            if (op.patch.selectedText !== undefined) patch.selectedText = op.patch.selectedText;
+            if (op.patch.color !== undefined) patch.color = op.patch.color;
             await invoke<Comment>('core_annotation_update', {
                 book_id: bookId,
                 uuid: op.uuid,

@@ -24,7 +24,7 @@ sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio
 glob = "0.3.3"
 regex = "1.12.2"
 
-ts-rs = { version = "10.1.0", features = ["serde-json-impl"] }
+ts-rs = { version = "10.1.0", features = ["serde-json-impl", "no-serde-warnings"] }
 
 [profile.release]
 codegen-units = 1 # Compile crates one after another so the compiler can optimize better

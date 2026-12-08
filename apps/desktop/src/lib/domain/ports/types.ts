@@ -56,8 +56,9 @@ export type AnnotationOp =
               content?: string;
               commentType?: CommentType;
               locator?: Locator;
-              selectedText?: string;
-              color?: string;
+              /** 显式 null 清空；undefined 不改 */
+              selectedText?: string | null;
+              color?: string | null;
           };
       }
     | { op: 'delete'; uuid: string };

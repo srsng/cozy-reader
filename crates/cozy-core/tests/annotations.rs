@@ -265,9 +265,9 @@ async fn progress_preserves_derived_fields() {
     lib.update_book(
         &uuid,
         &cozy_core::BookPatch {
-            current_progress: Some(serde_json::json!({
+            current_progress: Some(Some(serde_json::json!({
                 "currentPage": 3, "totalPages": 10, "sectionLabel": "Ch3"
-            })),
+            }))),
             ..Default::default()
         },
     )

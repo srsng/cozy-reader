@@ -38,14 +38,21 @@ pub struct Comment {
 
 /// 批注更新补丁（None 字段不更新）。
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 #[ts(export, export_to = "../../../apps/desktop/src/lib/domain/generated/")]
 pub struct CommentPatch {
+    #[ts(optional)]
     pub content: Option<String>,
+    #[ts(optional)]
     pub comment_type: Option<String>,
+    #[ts(optional)]
     pub locator: Option<Locator>,
-    pub selected_text: Option<String>,
-    pub color: Option<String>,
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "string | null")]
+    pub selected_text: Option<Option<String>>,
+    #[serde(deserialize_with = "crate::patch::double_option")]
+    #[ts(optional, type = "string | null")]
+    pub color: Option<Option<String>>,
 }
 
 /// 新建批注入参。uuid 为 None 时由核心分配 v7。
@@ -180,8 +187,11 @@ impl Annotations {
 
         let content = patch.content.clone().unwrap_or(existing.content);
         let comment_type = patch.comment_type.clone().unwrap_or(existing.comment_type);
-        let selected_text = patch.selected_text.clone().or(existing.selected_text);
-        let color = patch.color.clone().or(existing.color);
+        let selected_text = patch
+            .selected_text
+            .clone()
+            .unwrap_or(existing.selected_text);
+        let color = patch.color.clone().unwrap_or(existing.color);
         let position_info = match &patch.locator {
             Some(locator) => Some(serde_json::json!({ "locator": locator }).to_string()),
             None => existing.position_info.map(|v| v.to_string()),

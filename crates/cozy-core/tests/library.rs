@@ -81,7 +81,7 @@ async fn progress_locator_roundtrip() {
     };
     let progress = json!({ "locator": locator });
     let patch = cozy_core::BookPatch {
-        current_progress: Some(progress.clone()),
+        current_progress: Some(Some(progress.clone())),
         ..Default::default()
     };
     lib.update_book(&uuid, &patch).await.unwrap();

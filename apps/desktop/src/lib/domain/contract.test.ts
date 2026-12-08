@@ -256,6 +256,41 @@ function runContractSuite(name: string, createPorts: () => DomainPorts) {
             });
         });
 
+        it('补丁三态：缺省不改、显式 null 清空、有值设置', async () => {
+            const id = await ports.library.importBook({ kind: 'local-path', path: '/a.epub' });
+            await ports.library.updateBook(id, { author: 'Author' });
+            expect((await ports.library.getBook(id))?.author).toBe('Author');
+
+            // 缺省 author：不改
+            await ports.library.updateBook(id, { title: 'New' });
+            const kept = await ports.library.getBook(id);
+            expect(kept?.title).toBe('New');
+            expect(kept?.author).toBe('Author');
+
+            // 显式 null：清空
+            await ports.library.updateBook(id, { author: null });
+            expect((await ports.library.getBook(id))?.author).toBeNull();
+        });
+
+        it('批注补丁显式 null 清空 selectedText', async () => {
+            const id = await ports.library.importBook({ kind: 'local-path', path: '/a.epub' });
+            const locator = { kind: 'epub-cfi' as const, cfi: 'epubcfi(/6/4)' };
+            await ports.annotations.applyOp(id, {
+                op: 'add',
+                uuid: 'a1',
+                commentType: 'highlight',
+                locator,
+                selectedText: 'text'
+            });
+            const snap = await ports.annotations.applyOp(id, {
+                op: 'update',
+                uuid: 'a1',
+                patch: { selectedText: null }
+            });
+            expect(snap.annotations[0].selectedText).toBeNull();
+            expect(snap.annotations[0].commentType).toBe('highlight');
+        });
+
         it('不存在的书抛错（detailed error）', async () => {
             await expect(ports.library.getBook('missing')).resolves.toBeNull();
             await expect(
