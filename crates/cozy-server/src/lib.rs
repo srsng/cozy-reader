@@ -43,6 +43,8 @@ pub fn build_router(state: AppState, web_root: Option<std::path::PathBuf>) -> Ro
         )
         .route("/search", get(api::search_library))
         .route("/events", get(events::events_ws))
+        .route("/sync", get(api::sync_pull))
+        .route("/books/{uuid}/devices", get(api::device_locators))
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
             auth::require_token,

@@ -38,6 +38,13 @@ impl<E: std::fmt::Display> From<E> for ApiError {
 
 type ApiResult<T> = Result<Json<T>, ApiError>;
 
+fn now_millis() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64
+}
+
 /// 批注变更后广播全量列表（全量替换语义）。
 async fn broadcast_annotations(state: &AppState, book_uuid: &str, book_id: i64) {
     if let Ok(snap) = Annotations::new(state.pool.clone()).snapshot(book_id).await {
@@ -48,6 +55,26 @@ async fn broadcast_annotations(state: &AppState, book_uuid: &str, book_id: i64) 
                 annotations: snap.annotations,
             });
     }
+}
+
+/// 批注操作记入 op log（device 由请求头 X-Device-Id 提供，缺省 unknown）。
+async fn log_annotation_op(
+    state: &AppState,
+    device: &str,
+    ann_uuid: &str,
+    op: &str,
+    payload: Option<&serde_json::Value>,
+) {
+    let _ = cozy_core::Sync::new(state.pool.clone())
+        .append(&cozy_core::NewSyncOp {
+            device,
+            aggregate: "annotation",
+            aggregate_id: ann_uuid,
+            op,
+            payload,
+            ts: now_millis(),
+        })
+        .await;
 }
 
 // ===== Library =====
@@ -142,6 +169,24 @@ pub async fn commit_progress(
     Progress::new(state.pool.clone())
         .commit(&uuid, &req.locator, &req.device)
         .await?;
+
+    // 同步：记录 op log 与该设备位置（per-device lastLocator）
+    let sync = cozy_core::Sync::new(state.pool.clone());
+    let payload = serde_json::json!({ "locator": req.locator });
+    let _ = sync
+        .append(&cozy_core::NewSyncOp {
+            device: &req.device,
+            aggregate: "progress",
+            aggregate_id: &uuid,
+            op: "update",
+            payload: Some(&payload),
+            ts: now_millis(),
+        })
+        .await;
+    let _ = sync
+        .set_device_locator(&uuid, &req.device, &req.locator)
+        .await;
+
     state
         .events
         .publish(crate::events::EventInput::ProgressChanged {
@@ -199,6 +244,12 @@ pub async fn add_annotation(
             },
         )
         .await?;
+    let payload = serde_json::json!({
+        "bookId": uuid,
+        "commentType": req.comment_type,
+        "locator": req.locator,
+    });
+    log_annotation_op(&state, "server", &comment.uuid, "add", Some(&payload)).await;
     broadcast_annotations(&state, &uuid, book_id).await;
     Ok(Json(comment))
 }
@@ -212,6 +263,8 @@ pub async fn update_annotation(
     let comment = Annotations::new(state.pool.clone())
         .update(book_id, &ann_uuid, &patch)
         .await?;
+    let payload = serde_json::to_value(&patch).ok();
+    log_annotation_op(&state, "server", &ann_uuid, "update", payload.as_ref()).await;
     broadcast_annotations(&state, &uuid, book_id).await;
     Ok(Json(comment))
 }
@@ -224,6 +277,7 @@ pub async fn delete_annotation(
     Annotations::new(state.pool.clone())
         .delete(book_id, &ann_uuid)
         .await?;
+    log_annotation_op(&state, "server", &ann_uuid, "delete", None).await;
     broadcast_annotations(&state, &uuid, book_id).await;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -269,4 +323,55 @@ pub async fn index_section(
         )
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ===== Sync =====
+
+#[derive(Deserialize)]
+pub struct SyncQueryParams {
+    /// 拉取 seq > since 的操作
+    pub since: Option<i64>,
+    pub limit: Option<i64>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncPullResponse {
+    pub ops: Vec<cozy_core::SyncOp>,
+    pub latest_seq: i64,
+}
+
+/// 增量拉取 op log（客户端断线重连后追平）。
+pub async fn sync_pull(
+    State(state): State<AppState>,
+    Query(q): Query<SyncQueryParams>,
+) -> ApiResult<SyncPullResponse> {
+    let sync = cozy_core::Sync::new(state.pool);
+    let ops = sync
+        .ops_since(q.since.unwrap_or(0), q.limit.unwrap_or(500))
+        .await?;
+    let latest_seq = sync.latest_seq().await?;
+    Ok(Json(SyncPullResponse { ops, latest_seq }))
+}
+
+/// 某书各设备的阅读位置（per-device lastLocator，不互相覆盖）。
+pub async fn device_locators(
+    State(state): State<AppState>,
+    Path(uuid): Path<String>,
+) -> ApiResult<Vec<DeviceLocator>> {
+    let locators = cozy_core::Sync::new(state.pool)
+        .all_device_locators(&uuid)
+        .await?;
+    Ok(Json(
+        locators
+            .into_iter()
+            .map(|(device, locator)| DeviceLocator { device, locator })
+            .collect(),
+    ))
+}
+
+#[derive(serde::Serialize)]
+pub struct DeviceLocator {
+    pub device: String,
+    pub locator: cozy_core::Locator,
 }

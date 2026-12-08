@@ -321,3 +321,107 @@ async fn file_upload_requires_cloud_policy() {
     assert!(book["contentHash"].as_str().unwrap().len() == 16);
     assert_eq!(book["fileSize"], 10);
 }
+
+#[tokio::test]
+async fn progress_writes_op_log_and_device_locator() {
+    let (app, _dir) = setup(None).await;
+    let uuid = import(&app).await;
+
+    for (device, cfi) in [("d1", "epubcfi(/6/4)"), ("d2", "epubcfi(/6/8)")] {
+        send(
+            &app,
+            post_json(
+                &format!("/api/books/{uuid}/progress"),
+                json!({"locator": {"kind":"epub-cfi","cfi":cfi}, "device": device}),
+            ),
+        )
+        .await;
+    }
+
+    // op log 增量
+    let (status, pull) = send(
+        &app,
+        Request::get("/api/sync?since=0")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let ops = pull["ops"].as_array().unwrap();
+    assert_eq!(ops.len(), 2);
+    assert_eq!(ops[0]["aggregate"], "progress");
+    assert_eq!(ops[0]["device"], "d1");
+    assert!(pull["latestSeq"].as_i64().unwrap() >= 2);
+
+    // 增量：since 之后为空
+    let latest = pull["latestSeq"].as_i64().unwrap();
+    let (_, empty) = send(
+        &app,
+        Request::get(format!("/api/sync?since={latest}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(empty["ops"].as_array().unwrap().len(), 0);
+
+    // 各设备位置互不覆盖
+    let (_, devices) = send(
+        &app,
+        Request::get(format!("/api/books/{uuid}/devices"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    let arr = devices.as_array().unwrap();
+    assert_eq!(arr.len(), 2);
+    let d1 = arr.iter().find(|d| d["device"] == "d1").unwrap();
+    assert_eq!(d1["locator"]["cfi"], "epubcfi(/6/4)");
+}
+
+#[tokio::test]
+async fn annotation_ops_logged() {
+    let (app, _dir) = setup(None).await;
+    let uuid = import(&app).await;
+
+    send(
+        &app,
+        post_json(
+            &format!("/api/books/{uuid}/annotations"),
+            json!({
+                "uuid": "a1",
+                "commentType": "highlight",
+                "locator": {"kind":"epub-cfi","cfi":"epubcfi(/6/4)"}
+            }),
+        ),
+    )
+    .await;
+    send(
+        &app,
+        Request::put(format!("/api/books/{uuid}/annotations/a1"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({"content":"note"}).to_string()))
+            .unwrap(),
+    )
+    .await;
+    send(
+        &app,
+        Request::delete(format!("/api/books/{uuid}/annotations/a1"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+
+    let (_, pull) = send(
+        &app,
+        Request::get("/api/sync?since=0")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    let ops = pull["ops"].as_array().unwrap();
+    let kinds: Vec<&str> = ops.iter().map(|o| o["op"].as_str().unwrap()).collect();
+    assert_eq!(kinds, vec!["add", "update", "delete"]);
+    assert!(ops.iter().all(|o| o["aggregate"] == "annotation"));
+    // delete 载荷为空
+    assert!(ops[2]["payload"].is_null());
+}
