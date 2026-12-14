@@ -29,6 +29,8 @@
 - [ ] 为APP状态添加一个是否有焦点的标记，并添加一个防误触功能：当窗口没有焦点时，部分功能如翻页会被保护。
 - [x] 设置中的tab默认会不选中，或者说选中了但是没有显示（主设置页已有 getRouteTab 校验；背景页病灶为 'golbal' 拼写与页面 'global' 不匹配，已修正 route.svelte.ts / app.d.ts / navigation schema 三处）
 - [ ] review app.css body 层对 --background 变量的使用（layout.css 独立背景容器已全部改用 `--settings-bg-*` 系列，原 review 对象不存在）
+- [ ] 为项目接入 cargo-deny
+- [ ] 为项目完善 法律法规、隐私条款、致谢等说明文件
 
 ### hard
 
