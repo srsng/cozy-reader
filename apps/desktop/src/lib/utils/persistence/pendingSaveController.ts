@@ -132,6 +132,9 @@ export function createPendingSaveController<TKey, TValue>(
             entries.set(key, entry);
             scheduleTimer(key, entry);
         },
+        getPending(key) {
+            return entries.get(key)?.value;
+        },
         hasPending() {
             return Array.from(entries.values()).some((entry) => entry.dirty || entry.inFlight);
         },

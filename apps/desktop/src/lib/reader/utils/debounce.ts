@@ -18,7 +18,11 @@ export function debounce<T extends (...args: Parameters<T>) => void | Promise<vo
     func: T,
     delay: number,
     options: DebounceOptions = { emitLast: true }
-): ((...args: Parameters<T>) => void) & { flush: () => void; cancel: () => void } {
+): ((...args: Parameters<T>) => void) & {
+    flush: () => void;
+    cancel: () => void;
+    hasPending: () => boolean;
+} {
     let timeout: ReturnType<typeof setTimeout> | null = null;
     let lastArgs: Parameters<T> | null = null;
 
@@ -69,5 +73,6 @@ export function debounce<T extends (...args: Parameters<T>) => void | Promise<vo
         }
     };
 
+    debounced.hasPending = () => timeout !== null;
     return debounced;
 }

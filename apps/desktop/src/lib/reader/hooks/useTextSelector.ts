@@ -4,7 +4,6 @@
  */
 
 import { readerStore } from '../stores/readerStore';
-import { bookDataStore } from '../stores/bookDataStore';
 import { transformContent } from '../services/TransformService';
 import { getTextFromRange, type TextSelection } from '../utils/sel';
 import type { FoliateViewElement } from '../types';
@@ -31,15 +30,8 @@ export function useTextSelector(
     setup: () => () => void;
 } {
     const view = readerStore.getView(bookKey);
-    const bookData = bookDataStore.getBookData(bookKey);
-    // 从 bookDoc.metadata.language 获取语言，如果没有则默认为 'en'
-    const primaryLang = bookData?.bookDoc?.metadata?.language
-        ? Array.isArray(bookData.bookDoc.metadata.language)
-            ? bookData.bookDoc.metadata.language[0]
-            : typeof bookData.bookDoc.metadata.language === 'string'
-              ? bookData.bookDoc.metadata.language
-              : 'en'
-        : 'en';
+    const language = readerStore.getViewState(bookKey)?.bookDoc?.metadata.language;
+    const primaryLang = (Array.isArray(language) ? language[0] : language) || 'en';
 
     // 使用普通变量而不是 $state，因为这些是内部状态
     let isPopuped = false;

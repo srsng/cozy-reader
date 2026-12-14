@@ -20,6 +20,7 @@ import type {
     Locator,
     ProgressPort,
     ProgressState,
+    ReadingProgress,
     SearchHit,
     SearchPort,
     SearchQuery,
@@ -110,12 +111,17 @@ export class LocalProgressPort implements ProgressPort {
         };
     }
 
-    async commitProgress(id: BookId, locator: Locator, _device: DeviceId): Promise<void> {
+    async commitProgress(
+        id: BookId,
+        locator: Locator,
+        _device: DeviceId,
+        progress?: ReadingProgress
+    ): Promise<void> {
         const book = await resolveBookRow(id);
         const now = Math.floor(Date.now() / 1000);
         unwrap(
             await BookService.update(book.id, {
-                currentProgress: { ...book.currentProgress, locator },
+                currentProgress: { ...(progress ?? book.currentProgress), locator },
                 lastReadAt: now
             }),
             `Commit progress ${id}`

@@ -1,142 +1,25 @@
-# Reader Stores 目录说明
+# 阅读会话与进度保存
 
-## 概述
+## 打开和关闭一本书
 
-`reader/stores` 目录包含阅读器相关的所有 Store。根据数据特性分为 Settings Store（持久化）和 State Store（运行时）。
+1. [阅读路由](../../../routes/reader/%5Bbook_id%5D/+page.ts) 按 UUID 查询书籍。[渲染器选择](../engine/selectRenderer.ts) 在桌面端优先使用文件检测结果，在 Web 端优先使用扩展名。
+2. [readerStore](readerStore.ts) 为每个 `bookUuid:viewId` 创建一个 [ReadingSession](../session/ReadingSession.ts)。会话恢复设置和进度，通过 `LibraryPort.resolveFile()` 获取本地路径、远程 URL 或内存文件。
+3. [文档引擎](../engine/documentEngine.ts) 返回文本内容或 Foliate 文档，并声明固定布局和连续滚动能力。视图从 `viewStates[key].capabilities` 读取这些能力。远程文件保留原文件名，供依赖扩展名的解析器识别。
+4. 组件卸载时移除 DOM 和监听器，调用 `clearViewState()` 结束会话。会话收集最后一次位置更新、取消加载和重试、释放文档。同一视图重新打开后，旧请求即使晚到也不会覆盖新会话。
 
-## Store 分类
+## 状态归属
 
-### Settings Store（持久化配置）
+- [readerSettings](readerSettings.ts) 管理全局默认值，保存到 `reader-settings.json`。初始化视图时，每书的 `books.readerSettings` 覆盖同名全局设置。
+- [bookDataStore](bookDataStore.ts) 按书籍 UUID 共享元数据、配置和批注缓存。各视图独立持有文档和运行时位置，只有主视图提交阅读进度。
+- [readerCommandState](readerCommandState.ts) 保存活动视图和设置面板状态。[sidebarStore](sidebarStore.ts)、[notebookStore](notebookStore.ts) 和 [parallelViewStore](parallelViewStore.ts) 分别管理侧栏、笔记和并行视图状态。
 
-#### `readerSettings.ts` - Reader 设置 Store
+## 进度如何落盘
 
-管理 Reader 的全局默认设置，持久化到 `reader-settings.json`。
+翻页和滚动先经过组件的短防抖，再进入按书籍 UUID 合并的[保存队列](../../utils/persistence/README.md)。关闭窗口时先收集尚未送入队列的输入，再写入数据库。写入失败的快照可重试。防抖期间重新打开同一本书时，优先恢复队列里的最新位置。
 
-**结构**：扁平字段（无嵌套块），合并自 `reader/settings` 的字体、布局、样式、视图、TTS、翻译、屏幕等默认值，例如 `defaultFontSize`、`gapPercent`、`scrolled`、`theme`。
+[ProgressPort.commitProgress](../../domain/ports/index.ts) 一次提交定位信息和页码、章节等展示字段。显式传入的 `locator` 决定恢复位置。传入完整快照会替换展示字段，省略快照时保留已有字段。普通书籍更新不再负责提交进度。
 
-**特点**：
+- [Rust 核心](../../../../../../crates/cozy-core/src/progress.rs) 在同一事务中写入书籍进度和设备位置。服务端还在该事务内追加同步日志，提交成功后再广播事件。桌面本地写入不会追加对外同步日志。
+- [TypeScript 回退适配器](../../domain/adapters/local.ts) 更新书籍进度和最近阅读时间，不维护设备位置或同步日志。
 
-- ✅ 持久化存储（`$lib/utils/persistence`）
-- ✅ 显式 set/update 触发防抖持久化（10秒），恢复阶段不写盘
-- ✅ 全局默认值，每本书可以覆盖
-
-**使用方式**：
-
-```typescript
-import { inject } from '$lib/utils/context';
-import { READER_SETTINGS } from '$lib/reader/stores/readerSettings';
-
-const readerSettings = inject(READER_SETTINGS);
-readerSettings.update((s) => ({ ...s, defaultFontSize: 18 })); // 10 秒防抖后自动保存
-```
-
-### State Store（运行时状态）
-
-#### `readerStore.ts` - Reader 视图状态 Store
-
-管理当前打开的书籍视图状态、进度、设置等运行时数据。
-
-**包含的状态**：
-
-- `viewStates` - 所有视图状态（每本书一个）
-- `bookKeys` - 当前打开的书籍列表
-- `hoveredBookKey` - 当前悬停的书籍
-
-**特点**：
-
-- ❌ 不持久化（视图状态）
-- ✅ 进度会保存到数据库（通过 `saveProgressToDatabase`）
-- ✅ 每本书的设置会保存到数据库（通过 `saveSettingsToDatabase`）
-
-#### `sidebarStore.ts` - 侧边栏状态 Store
-
-管理侧边栏的显示/隐藏、当前标签页等 UI 状态。
-
-**包含的状态**：
-
-- `isVisible` - 是否可见
-- `currentTab` - 当前标签页
-- `searchTerm` - 搜索关键词
-- `isPinned` - 是否固定
-- `sideBarBookKey` - 关联的 bookKey
-
-**特点**：
-
-- ❌ 不持久化
-- ✅ 纯 UI 状态
-
-#### `notebookStore.ts` - 笔记状态 Store
-
-管理笔记的 UI 状态和缓存。
-
-**包含的状态**：
-
-- `notes` - 笔记缓存（从数据库加载）
-- `isVisible` - 笔记本是否可见
-- `selectedNoteId` - 选中的笔记 ID
-- `newAnnotation` - 新建注释的文本选择
-- `editAnnotation` - 正在编辑的注释
-- `annotationDrafts` - 注释草稿
-- `notebookWidth` - 笔记本宽度
-- `isPinned` - 是否固定
-
-**特点**：
-
-- ❌ UI 状态不持久化
-- ✅ 笔记数据来自数据库（持久化）
-- ✅ 草稿是临时状态
-
-#### `parallelViewStore.ts` - 并行视图状态 Store
-
-管理并行视图的同步状态。
-
-**包含的状态**：
-
-- `parallelViews` - 并行视图组列表
-
-**特点**：
-
-- ❌ 不持久化
-- ✅ 运行时同步状态
-
-#### `bookDataStore.ts` - 书籍数据缓存 Store
-
-管理书籍数据的缓存（配置、文档对象等）。
-
-**包含的数据**：
-
-- `booksData` - 书籍数据映射
-
-**特点**：
-
-- ❌ 缓存不持久化（内存中）
-- ✅ 配置会保存到数据库（通过 `saveConfig`）
-- ✅ 文档对象是运行时数据
-
-## 数据流
-
-```
-全局默认设置 (readerSettings)
-    ↓
-每本书的 ViewSettings (readerStore.viewStates[bookKey].viewSettings)
-    ↓
-合并逻辑：默认设置 < 全局 Reader 设置 < 书籍配置设置
-    ↓
-应用到视图 (FoliateReader)
-```
-
-## 注意事项
-
-1. **Settings vs State**：
-    - Settings：需要持久化的配置 → `readerSettings.ts`
-    - State：运行时临时状态 → 其他所有 store
-
-2. **持久化位置**：
-    - Reader 全局设置 → `reader-settings.json`（通过 `readerSettings.ts`）
-    - 每本书的设置 → 数据库 `ReadingProgress.viewSettings`（通过 `readerStore`）
-    - 每本书的进度 → 数据库 `ReadingProgress`（通过 `readerStore`）
-
-3. **设置合并**：
-    - 全局 Reader 设置作为默认值
-    - 每本书可以覆盖全局设置
-    - 合并发生在 `readerStore.initViewState` 中
+[会话测试](readerStore.test.ts) 覆盖快速重开、资源释放和关闭前保存。[进度契约](../../domain/progressContract.ts) 验证快照兼容性，[事务测试](../../../../../../crates/cozy-core/tests/sync.rs) 验证同步日志写入失败时的回滚。

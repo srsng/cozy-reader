@@ -1,3 +1,4 @@
+import { verifyProgressSnapshot } from './progressContract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
@@ -83,6 +84,8 @@ describe.skipIf(!binaryExists)('端口契约：远程适配器（真实服务端
         expect(source.kind).toBe('url');
         if (source.kind === 'url') expect(source.url).toContain(`/api/books/${id}/file`);
     });
+
+    it('完整快照替换展示字段，旧调用保留展示字段', () => verifyProgressSnapshot(ports));
 
     it('commitProgress 落盘 locator 并可回读', async () => {
         const id = await ports.library.importBook({ kind: 'local-path', path: '/p.epub' });

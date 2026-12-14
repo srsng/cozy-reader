@@ -21,7 +21,7 @@ export type FileSource =
     | { kind: 'url'; url: string }
     | { kind: 'file'; file: File };
 
-export type BookPatch = BookUpdate;
+export type BookPatch = Omit<BookUpdate, 'currentProgress'> & { currentProgress?: never };
 export type BookQuery = BookQueryOptions;
 
 /** 导入元信息：格式在导入时确定（format 不可更新） */

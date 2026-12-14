@@ -93,7 +93,7 @@
             {@const viewState = readerStore.getViewState(bookKey)}
             {@const gridInsets = calcGridInsets(index, bookKeys.length)}
             {@const book = bookData?.book}
-            {@const bookDoc = bookData?.bookDoc}
+            {@const bookDoc = viewState?.bookDoc}
 
             {#if book && config && bookDoc && readerSettings && viewState}
                 {@const section = progress?.section}

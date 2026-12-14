@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { debounce } from '$lib/reader/utils/debounce';
     import { onMount, onDestroy, tick } from 'svelte';
     import type { Book } from '@cozy-reader/database';
     import type {
@@ -99,7 +100,6 @@
             viewState = newViewState;
             readerSettings = newViewState.readerSettings;
             bookDoc = newViewState.bookDoc;
-            viewElement = newViewState.view;
         }
     });
 
@@ -208,7 +208,7 @@
     // 进度更新处理（添加去重保护，避免重复的 relocate 事件）
     let lastProcessedLocation = $state<string | null>(null);
     let lastProcessedTime = $state<number>(0);
-    let progressUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+    const saveProgress = debounce((save: () => void) => save(), 150);
 
     const handleProgressRelocate = (event: Event) => {
         const detail = (event as CustomEvent).detail;
@@ -238,13 +238,7 @@
             tocItem: detail.tocItem?.label
         });
 
-        // 清除之前的定时器
-        if (progressUpdateTimer) {
-            clearTimeout(progressUpdateTimer);
-        }
-
-        // 防抖：延迟更新，避免频繁更新
-        progressUpdateTimer = setTimeout(() => {
+        saveProgress(() => {
             readerStore.setProgress(
                 bookKey,
                 location,
@@ -254,8 +248,7 @@
                 timeinfo,
                 detail.range
             );
-            progressUpdateTimer = null;
-        }, 150);
+        });
     };
 
     // 订阅侧边栏状态（如果需要的话）
@@ -333,7 +326,7 @@
             readerStore.setReaderSettings(bookKey, newReaderSettings);
 
             // 应用固定布局样式
-            if (bookDoc?.rendition?.layout === 'pre-paginated') {
+            if (viewState?.capabilities?.fixedLayout) {
                 applyFixedlayoutStyles(detail.doc, newReaderSettings);
             }
 
@@ -385,6 +378,8 @@
     };
 
     // 初始化视图（带重试机制）
+    let disposed = false;
+    let opening = false;
     const initView = async (retryCount: number = 0, maxRetries: number = 2) => {
         try {
             error = null;
@@ -392,6 +387,7 @@
             // 动态导入 foliate-js（检查自定义元素是否已定义，避免重复注册）
             if (!customElements.get('foliate-view')) {
                 await import('foliate-js/view.js');
+                if (disposed) return;
             }
 
             // 创建 foliate-view 元素
@@ -399,23 +395,19 @@
             view.id = `foliate-view-${bookKey}`;
             viewElement = view;
 
-            // 初始化视图状态（先初始化，获取 readerSettings）
-            // 使用响应式的全局设置
-            const currentGlobalReaderSettings = $globalReaderSettings;
-
-            await readerStore.initViewState(
-                book,
-                bookKey,
-                true,
-                currentGlobalReaderSettings, // ReaderSettings 类型
-                bookConfig ?? undefined,
-                maxRetries
-            );
+            await readerStore.initViewState(book, bookKey, {
+                renderer: 'foliate',
+                globalReaderSettings: $globalReaderSettings,
+                progressInput: saveProgress
+            });
+            if (disposed) return;
 
             // 等待 bookDoc 加载
             const currentViewState = readerStore.getViewState(bookKey);
             if (!currentViewState?.bookDoc) {
-                throw new Error('书籍文档加载失败，请检查文件是否完整');
+                disposeView();
+                error = currentViewState?.error ?? '书籍文档加载失败，请检查文件是否完整';
+                return;
             }
 
             // 同步更新本地的 viewState，确保模板能正确渲染
@@ -431,34 +423,9 @@
 
             // 等待 DOM 更新，确保 viewContainerRef 已绑定
             await tick();
-            await new Promise((resolve) => setTimeout(resolve, 100));
-
-            // 将 view 元素添加到容器中（必须在 open 之前）
-            // 参考 readest：直接将 foliate-view 添加到 foliate-view-container
-            if (!viewContainerRef) {
-                // 如果 viewContainerRef 还没有绑定，继续等待
-                let retries = 0;
-                while (!viewContainerRef && retries < 30) {
-                    await tick();
-                    await new Promise((resolve) => setTimeout(resolve, 50));
-                    retries++;
-                }
-            }
-
-            if (viewContainerRef) {
-                // 确保 view 不在其他地方
-                if (view.parentElement && view.parentElement !== viewContainerRef) {
-                    view.parentElement.removeChild(view);
-                }
-                // 添加到容器
-                if (!viewContainerRef.contains(view)) {
-                    viewContainerRef.appendChild(view);
-                }
-            } else {
-                throw new Error('viewContainerRef not found after waiting');
-            }
-
-            // bookConfig 从 bookDataStore 获取，不需要从 viewState 获取
+            if (disposed) return;
+            if (!viewContainerRef) throw new Error('viewContainerRef not found');
+            viewContainerRef.appendChild(view);
 
             // 设置文档方向
             if (settings.writingMode) {
@@ -472,26 +439,30 @@
             }
 
             // 处理固定布局
-            if (doc.rendition?.layout === 'pre-paginated' && doc.sections) {
+            if (
+                currentViewState.capabilities?.fixedLayout &&
+                doc.rendition &&
+                doc.sections?.length
+            ) {
                 doc.rendition.spread = settings.spreadMode;
                 const coverSide = doc.dir === 'rtl' ? 'right' : 'left';
                 doc.sections[0]!.pageSpread = settings.keepCoverSpread ? '' : coverSide;
             }
 
             // 打开书籍（view 必须已经在 DOM 中）
-            if (viewContainerRef && !viewContainerRef.contains(view)) {
-                // 如果 view 在其他地方，先移除
-                if (view.parentElement && view.parentElement !== viewContainerRef) {
-                    view.parentElement.removeChild(view);
-                }
-                viewContainerRef.appendChild(view);
+            opening = true;
+            try {
+                await view.open(doc);
+            } finally {
+                opening = false;
+                if (disposed) closeView(view);
             }
-
-            await view.open(doc);
+            if (disposed) return;
             readerStore.setView(bookKey, view);
 
             // 加载批注（renderAnnotations 在 doc load 时消费缓存）
             await annotationService.loadAnnotationsFromDatabase(bookKey);
+            if (disposed) return;
 
             // open 后再次检查，确保 view 在容器中
             if (viewContainerRef && !viewContainerRef.contains(view)) {
@@ -533,7 +504,7 @@
             }
 
             // 设置渲染器属性
-            if (doc.rendition?.layout === 'pre-paginated') {
+            if (currentViewState.capabilities?.fixedLayout) {
                 view.renderer.setAttribute('zoom', settings.zoomMode || 'fit-page');
                 view.renderer.setAttribute('spread', settings.spreadMode || 'auto');
                 view.renderer.setAttribute('scale-factor', String(settings.zoomLevel || 100));
@@ -563,6 +534,7 @@
                 try {
                     await view.init({ lastLocation });
                 } catch (locationError) {
+                    if (disposed) return;
                     console.warn('Failed to restore location, trying progress:', locationError);
                     if (pageInfo && pageInfo.total > 0 && pageInfo.current > 0) {
                         await view.goToFraction(pageInfo.current / pageInfo.total);
@@ -576,6 +548,7 @@
                 await view.goToFraction(0);
             }
 
+            if (disposed) return;
             readerStore.setViewInited(bookKey, true);
 
             // 监听 relocate 事件（用于进度同步）
@@ -592,6 +565,8 @@
                 (view as any)._rendererRelocateHandler = handleRendererRelocate;
             }
         } catch (err) {
+            if (disposed) return;
+            disposeView();
             console.error('Failed to initialize view:', err);
             const errorObj = err instanceof Error ? err : new Error(String(err));
 
@@ -602,6 +577,7 @@
                     `初始化失败（尝试 ${retryCount + 1}/${maxRetries + 1}），${delay}ms 后重试...`
                 );
                 await new Promise((resolve) => setTimeout(resolve, delay));
+                if (disposed) return;
                 return initView(retryCount + 1, maxRetries);
             }
 
@@ -666,7 +642,7 @@
     const syncDarkClassToDocuments = (view: FoliateViewElement, isDark: boolean) => {
         try {
             // 对于固定布局，通过 getContents 获取所有文档
-            if (bookDoc?.rendition?.layout === 'pre-paginated') {
+            if (viewState?.capabilities?.fixedLayout) {
                 const docs = view.renderer.getContents?.();
                 if (docs && Array.isArray(docs)) {
                     docs.forEach(({ doc }) => {
@@ -800,7 +776,7 @@
             }
 
             // 更新渲染器属性
-            if (bookDoc?.rendition?.layout === 'pre-paginated') {
+            if (viewState?.capabilities?.fixedLayout) {
                 viewElement.renderer.setAttribute(
                     'zoom',
                     currentReaderSettings.zoomMode || 'fit-page'
@@ -834,7 +810,7 @@
             // 我们通过监听 load 事件来确保文档元素存在
 
             // 对于固定布局，更新所有文档的样式
-            if (bookDoc?.rendition?.layout === 'pre-paginated' && currentReaderSettings) {
+            if (viewState?.capabilities?.fixedLayout && currentReaderSettings) {
                 try {
                     const docs = viewElement.renderer.getContents?.();
                     if (docs && Array.isArray(docs)) {
@@ -885,11 +861,6 @@
     });
 
     onMount(() => {
-        // 将 bookKey 添加到 bookKeys 列表（如果还没有）
-        const currentBookKeys = readerStore.getBookKeys();
-        if (!currentBookKeys.includes(bookKey)) {
-            readerStore.setBookKeys([...currentBookKeys, bookKey]);
-        }
         activateReaderBook();
 
         initView();
@@ -901,15 +872,16 @@
         };
     });
 
-    onDestroy(() => {
-        unsubscribe();
-        sidebarUnsubscribe();
-
-        // 清理进度更新定时器
-        if (progressUpdateTimer) {
-            clearTimeout(progressUpdateTimer);
-            progressUpdateTimer = null;
+    function closeView(view: FoliateViewElement) {
+        try {
+            view.close();
+        } catch (error) {
+            console.warn('Failed to close foliate view:', error);
         }
+    }
+
+    function disposeView() {
+        saveProgress.flush();
 
         iframeKeybindingDisposers.forEach((dispose) => dispose());
         iframeKeybindingDisposers = [];
@@ -932,14 +904,6 @@
             }
         }
 
-        // 从 bookKeys 列表中移除当前 bookKey
-        const currentBookKeys = readerStore.getBookKeys();
-        const updatedBookKeys = currentBookKeys.filter((key) => key !== bookKey);
-        readerStore.setBookKeys(updatedBookKeys);
-        if (readerCommandState.getActiveBookKey() === bookKey) {
-            readerCommandState.setActiveBookKey(updatedBookKeys[0]);
-        }
-
         if (viewElement) {
             viewElement.removeEventListener('relocate', handleProgressRelocate);
             viewElement.removeEventListener('load', handleDocLoad);
@@ -953,25 +917,24 @@
                     (viewElement as any)._rendererRelocateHandler
                 );
             }
-            viewElement.close();
+            if (!opening) closeView(viewElement);
             viewElement.remove();
+            viewElement = null;
         }
+    }
 
-        // 调用 bookDoc.destroy() 如果存在（bookDoc 可能被其他视图共享，但 destroy 方法应该安全）
-        if (bookDoc?.destroy) {
-            try {
-                bookDoc.destroy();
-            } catch (error) {
-                console.warn('Error calling bookDoc.destroy():', error);
-            }
+    onDestroy(() => {
+        disposed = true;
+        unsubscribe();
+        sidebarUnsubscribe();
+        disposeView();
+        readerStore.clearViewState(bookKey);
+        if (readerCommandState.getActiveBookKey() === bookKey) {
+            readerCommandState.setActiveBookKey(readerStore.getBookKeys()[0]);
         }
-
-        // 清理 sidebarStore 的 sideBarBookKey（如果匹配当前 bookKey）
         if (sidebarStore.getSideBarBookKey() === bookKey) {
             sidebarStore.setSideBarBookKey(null);
         }
-
-        readerStore.clearViewState(bookKey);
     });
 </script>
 

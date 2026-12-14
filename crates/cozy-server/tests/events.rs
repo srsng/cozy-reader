@@ -126,6 +126,7 @@ async fn api_writes_publish_events() -> Result<(), String> {
         State(state.clone()),
         Path(uuid.clone()),
         axum::Json(api::CommitProgressRequest {
+            progress: None,
             locator: locator(),
             device: "d1".into(),
         }),

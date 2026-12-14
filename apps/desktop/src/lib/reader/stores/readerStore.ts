@@ -4,7 +4,7 @@
  */
 
 import { writable, type Writable, get } from 'svelte/store';
-import type { Book, ReadingProgress } from '@cozy-reader/database';
+import type { Book } from '@cozy-reader/database';
 import type {
     BookDoc,
     BookProgress,
@@ -15,7 +15,17 @@ import type {
     BookConfig
 } from '../types';
 import { getDefaultReaderSettings } from '../constants';
-import { DocumentService } from '../services/DocumentService';
+import {
+    ReadingSession,
+    snapshotProgress,
+    type ProgressSnapshot,
+    type ProgressInput
+} from '../session/ReadingSession';
+import {
+    documentEngines,
+    type ReaderRenderer,
+    type ReaderCapabilities
+} from '../engine/documentEngine';
 import { bookDataStore } from './bookDataStore';
 import type { ReaderSettings } from '../settings';
 import { READER_SETTINGS } from './readerSettings';
@@ -26,7 +36,6 @@ import {
     type PendingSaveController
 } from '$lib/utils/persistence';
 import { parseBookUuid } from '../utils/bookKey';
-import { epubCfiLocator, locatorFromProgress, cfiOf } from '../utils/locator';
 import { getPorts, getDeviceId } from '$lib/domain';
 
 /**
@@ -55,6 +64,8 @@ export interface ViewState {
     readerSettings: ReaderSettings | null;
     /** 书籍文档对象 */
     bookDoc: BookDoc | null;
+    textContent: string | null;
+    capabilities: ReaderCapabilities | null;
     /** 网格边距 */
     gridInsets: Insets | null;
 }
@@ -94,6 +105,15 @@ const InitialState: ReaderStoreState = {
     hoveredBookKey: null
 } as const;
 
+interface OpenViewOptions {
+    renderer: ReaderRenderer;
+    isPrimary?: boolean;
+    globalReaderSettings?: ReaderSettings;
+    bookConfig?: BookConfig;
+    maxRetries?: number;
+    progressInput?: ProgressInput;
+}
+
 type BookConfigSaveSnapshot = {
     /** 书籍 uuid，用于 bookDataStore 的 key 体系与领域端口。 */
     bookUuid: string;
@@ -109,8 +129,9 @@ type BookConfigSaveSnapshot = {
  */
 class ReaderStore {
     private store: Writable<ReaderStoreState>;
+    private readonly sessions = new Map<string, ReadingSession>();
     private readonly DEBOUNCE_DELAY = 10000; // 10秒防抖
-    private readonly progressSaveController: PendingSaveController<string, BookProgress>;
+    private readonly progressSaveController: PendingSaveController<string, ProgressSnapshot>;
     private readonly bookConfigSaveController: PendingSaveController<
         string,
         BookConfigSaveSnapshot
@@ -119,9 +140,15 @@ class ReaderStore {
     constructor() {
         const initialState = { ...InitialState };
         this.store = writable(initialState);
-        this.progressSaveController = createPendingSaveController<string, BookProgress>({
+        this.progressSaveController = createPendingSaveController<string, ProgressSnapshot>({
             debounceMs: this.DEBOUNCE_DELAY,
-            save: (bookUuid, progress) => this.persistProgressToDatabase(bookUuid, progress),
+            save: (bookUuid, progress) =>
+                getPorts().progress.commitProgress(
+                    bookUuid,
+                    progress.locator,
+                    getDeviceId(),
+                    progress
+                ),
             onSaveError: (error) => {
                 console.error('Failed to save progress to database:', error);
             }
@@ -172,8 +199,17 @@ class ReaderStore {
                 manager.register({
                     id: 'reader.progress',
                     label: '阅读进度',
-                    hasPending: () => this.progressSaveController.hasPending(),
-                    flush: (context) => this.progressSaveController.flush(context)
+                    hasPending: () =>
+                        this.progressSaveController.hasPending() ||
+                        Array.from(this.sessions.values()).some((session) =>
+                            session.progressInput?.hasPending()
+                        ),
+                    flush: async (context) => {
+                        // 窗口关闭先于组件卸载，先收集最后一次滚动或翻页。
+                        for (const session of this.sessions.values())
+                            session.progressInput?.flush();
+                        await this.progressSaveController.flush(context);
+                    }
                 })
             );
             unregisters.push(
@@ -199,76 +235,6 @@ class ReaderStore {
     }
 
     /**
-     * 将 BookProgress 转换为 ReadingProgress（locator 为真相，其余派生展示）
-     */
-    private convertToReadingProgress(progress: BookProgress): ReadingProgress {
-        const { pageinfo, location, sectionHref, sectionLabel, sectionId } = progress;
-        const percentage = pageinfo.total > 0 ? (pageinfo.current / pageinfo.total) * 100 : 0;
-
-        return {
-            locator: progress.locator ?? epubCfiLocator(location),
-            sectionHref,
-            sectionLabel,
-            sectionId,
-            currentPage: pageinfo.current,
-            totalPages: pageinfo.total,
-            percentage,
-            section: {
-                current: progress.section.current,
-                next: progress.section.next,
-                total: progress.section.total
-            },
-            timeinfo: {
-                section: progress.timeinfo.section,
-                total: progress.timeinfo.total
-            }
-        };
-    }
-
-    /**
-     * 保存进度（经领域端口，唯一真相 books.currentProgress）。
-     */
-    private async persistProgressToDatabase(
-        bookUuid: string,
-        progress: BookProgress
-    ): Promise<void> {
-        const readingProgress = this.convertToReadingProgress(progress);
-        const ports = getPorts();
-        await ports.library.updateBook(bookUuid, { currentProgress: readingProgress });
-        if (readingProgress.locator) {
-            await ports.progress.commitProgress(bookUuid, readingProgress.locator, getDeviceId());
-        }
-    }
-
-    /**
-     * 从数据库恢复进度（唯一真相 books.currentProgress）。
-     */
-    private async loadProgressFromDatabase(bookUuid: string): Promise<BookProgress | null> {
-        try {
-            const state = await getPorts().progress.getProgress(bookUuid);
-            const currentProgress = state.progress as ReadingProgress | undefined;
-            const locator = locatorFromProgress(currentProgress);
-            const location = cfiOf(locator) ?? '';
-            if (!locator && !location) return null;
-            return {
-                location,
-                locator: locator ?? undefined,
-                sectionId: currentProgress?.sectionId ?? 0,
-                sectionHref: currentProgress?.sectionHref ?? '',
-                sectionLabel: currentProgress?.sectionLabel ?? '',
-                section: currentProgress?.section ?? { current: 0, total: 0 },
-                pageinfo: {
-                    current: currentProgress?.currentPage ?? 0,
-                    total: currentProgress?.totalPages ?? 0
-                },
-                timeinfo: currentProgress?.timeinfo ?? { section: 0, total: 0 }
-            };
-        } catch {
-            return null;
-        }
-    }
-
-    /**
      * 保存书籍配置快照（经领域端口，仅每书设置意图）。
      */
     private async persistBookConfigSnapshot(snapshot: BookConfigSaveSnapshot): Promise<void> {
@@ -287,17 +253,14 @@ class ReaderStore {
         }
     }
 
-    /**
-     * 合并全局设置和书籍特定设置
-     */
-    private mergeReaderSettings(
-        global: ReaderSettings,
-        bookSpecific?: Partial<ReaderSettings>
-    ): ReaderSettings {
-        if (!bookSpecific || Object.keys(bookSpecific).length === 0) {
-            return global;
+    private globalSettings(): ReaderSettings {
+        try {
+            const settings = inject(READER_SETTINGS);
+            if (settings) return get(settings);
+        } catch {
+            // 独立视图和测试可能没有组件上下文。
         }
-        return { ...global, ...bookSpecific };
+        return getDefaultReaderSettings(false, false);
     }
 
     /**
@@ -503,25 +466,11 @@ class ReaderStore {
                 const bookConfig = bookData?.config;
 
                 if (bookConfig && bookData?.book) {
-                    // 获取全局设置（如果可用）
-                    let globalReaderSettings: ReaderSettings | undefined;
-                    try {
-                        // 尝试从注入的 store 获取（如果可用）
-                        const store = inject(READER_SETTINGS);
-                        if (store) {
-                            const unsubscribe = store.subscribe((value) => {
-                                globalReaderSettings = value;
-                            });
-                            unsubscribe();
-                        }
-                    } catch {
-                        // 如果注入失败，使用默认设置
-                    }
                     this.saveSettingsToDatabase(
                         bookUuid,
                         readerSettings,
                         bookConfig,
-                        globalReaderSettings
+                        this.globalSettings()
                     );
                 }
             }
@@ -667,7 +616,7 @@ class ReaderStore {
                 const bookUuid = parseBookUuid(key);
                 const bookData = bookDataStore.getBookData(bookUuid);
                 if (bookData?.book) {
-                    this.progressSaveController.schedule(bookUuid, progress);
+                    this.progressSaveController.schedule(bookUuid, snapshotProgress(progress));
                 }
             }
 
@@ -685,198 +634,100 @@ class ReaderStore {
         });
     }
 
-    /**
-     * 初始化视图状态
-     * 加载书籍内容并创建视图状态
-     * @param maxRetries 最大重试次数，默认 2
-     */
+    /** 同 key 重开会替换旧会话。不同视图只共享书籍级数据和待保存快照。 */
     async initViewState(
         book: Book,
         key: string,
-        isPrimary: boolean = true,
-        globalReaderSettings?: ReaderSettings,
-        bookConfig?: BookConfig,
-        maxRetries: number = 2
+        {
+            renderer,
+            isPrimary = true,
+            globalReaderSettings,
+            bookConfig,
+            maxRetries = 2,
+            progressInput
+        }: OpenViewOptions
     ): Promise<void> {
-        // 设置加载状态
+        const global = globalReaderSettings ?? this.globalSettings();
+        this.sessions.get(key)?.dispose();
+        const session = new ReadingSession(
+            book,
+            getPorts(),
+            documentEngines[renderer],
+            progressInput
+        );
+        this.sessions.set(key, session);
+        if (!bookDataStore.getBookData(book.uuid)?.book) {
+            bookDataStore.setBookData(book.uuid, { book });
+        }
+
+        const initial: ViewState = {
+            key,
+            view: null,
+            isPrimary,
+            loading: true,
+            inited: false,
+            error: null,
+            progress: null,
+            ribbonVisible: false,
+            ttsEnabled: false,
+            readerSettings: null,
+            bookDoc: null,
+            textContent: null,
+            capabilities: null,
+            gridInsets: null
+        };
         this.store.update((state) => ({
             ...state,
-            viewStates: {
-                ...state.viewStates,
-                [key]: {
-                    key: '',
-                    view: null,
-                    isPrimary: false,
-                    loading: true,
-                    inited: false,
-                    error: null,
-                    progress: null,
-                    ribbonVisible: false,
-                    ttsEnabled: false,
-                    readerSettings: null,
-                    bookDoc: null,
-                    gridInsets: null
-                }
-            }
+            bookKeys: state.bookKeys.includes(key) ? state.bookKeys : [...state.bookKeys, key],
+            viewStates: { ...state.viewStates, [key]: initial }
         }));
 
-        let lastError: Error | null = null;
-        let retryCount = 0;
+        try {
+            const result = await session.open(
+                bookConfig ?? bookDataStore.getConfig(book.uuid),
+                this.progressSaveController.getPending(book.uuid),
+                maxRetries
+            );
+            if (!result || this.sessions.get(key) !== session) return;
 
-        while (retryCount <= maxRetries) {
-            try {
-                // 初始化 BookData（如果不存在）
-                const bookUuid = book.uuid;
-                let bookData = bookDataStore.getBookData(bookUuid);
-                if (!bookData) {
-                    bookDataStore.setBookData(bookUuid, {
-                        id: bookUuid,
-                        book,
-                        file: null,
-                        config: null,
-                        bookDoc: null
-                    });
-                    bookData = bookDataStore.getBookData(bookUuid)!;
-                }
-
-                // 如果没有提供 bookConfig，尝试从 BookDataStore 或数据库加载
-                let finalBookConfig = bookConfig || bookData.config;
-                if (!finalBookConfig && book.uuid) {
-                    try {
-                        const settings = await getPorts().settings.getBookSettings(bookUuid);
-                        finalBookConfig = {
-                            readerSettings: settings as Partial<ReaderSettings>,
-                            updatedAt: Date.now()
-                        };
-                        // 保存到 BookDataStore
-                        bookDataStore.setBookData(bookUuid, { config: finalBookConfig });
-                    } catch (configError) {
-                        console.warn('Failed to load book config from database:', configError);
-                        // 继续使用默认配置
-                    }
-                }
-
-                // 进度唯一真相 books.currentProgress，恢复到 viewState.progress
-                const restoredProgress = await this.loadProgressFromDatabase(bookUuid);
-
-                // 加载书籍内容（文本格式由 Markdown 组件渲染，无需 foliate 解析）
-                const isTextFormat = ['txt', 'md', 'markdown', 'html'].includes(
-                    book.format?.toLowerCase() ?? ''
-                );
-                let bookDoc: BookDoc | null = null;
-                if (!isTextFormat) {
-                    // 经端口解析文件来源：桌面得 local-path，web 得服务端 url。
-                    // 直接用 book.path 会在 web 端把裸文件名当本地路径，加载失败。
-                    const source = await getPorts().library.resolveFile(book.uuid);
-                    const documentService = new DocumentService();
-                    bookDoc = await documentService.loadBookSource(source);
-                }
-
-                // 更新 BookDataStore
-                bookDataStore.setBookData(bookUuid, {
-                    bookDoc,
-                    config: finalBookConfig || {
-                        updatedAt: Date.now()
-                    }
-                });
-
-                // 合并阅读器设置：全局 ReaderSettings + 书籍特定设置（参考 readest）
-                // 如果 globalReaderSettings 未提供，尝试从注入的 store 获取或使用默认设置
-                let finalGlobalReaderSettings = globalReaderSettings;
-                if (!finalGlobalReaderSettings) {
-                    try {
-                        const store = inject(READER_SETTINGS);
-                        if (store) {
-                            let currentValue: ReaderSettings | undefined;
-                            const unsubscribe = store.subscribe((value) => {
-                                currentValue = value;
-                            });
-                            unsubscribe();
-                            if (currentValue) {
-                                finalGlobalReaderSettings = currentValue;
-                            }
+            // 另一视图可能在加载过程中提交了更新的配置。
+            const config = bookDataStore.getConfig(book.uuid) ?? result.config;
+            bookDataStore.setBookData(book.uuid, { config });
+            if (this.sessions.get(key) !== session) return;
+            this.store.update((state) => {
+                const view = state.viewStates[key];
+                return {
+                    ...state,
+                    viewStates: {
+                        ...state.viewStates,
+                        [key]: {
+                            ...view,
+                            loading: false,
+                            readerSettings: { ...global, ...config.readerSettings },
+                            bookDoc:
+                                result.document.kind === 'foliate' ? result.document.bookDoc : null,
+                            textContent:
+                                result.document.kind === 'text' ? result.document.content : null,
+                            capabilities: result.document.capabilities,
+                            progress: view.progress ?? result.progress
                         }
-                    } catch {
-                        // 如果注入失败，使用默认设置
                     }
+                };
+            });
+        } catch (error) {
+            if (this.sessions.get(key) !== session) return;
+            session.dispose();
+            const message = this.getErrorMessage(
+                error instanceof Error ? error : new Error(String(error)),
+                book
+            );
+            this.store.update((state) => ({
+                ...state,
+                viewStates: {
+                    ...state.viewStates,
+                    [key]: { ...state.viewStates[key], loading: false, error: message }
                 }
-                if (!finalGlobalReaderSettings) {
-                    finalGlobalReaderSettings = getDefaultReaderSettings(false, false);
-                }
-                const bookSpecificReaderSettings = finalBookConfig?.readerSettings || {};
-                // 参考 readest: { ...globalReaderSettings, ...bookSpecificReaderSettings }
-                // finalGlobalReaderSettings 此时已经确保不是 undefined
-                const mergedReaderSettings = this.mergeReaderSettings(
-                    finalGlobalReaderSettings!,
-                    bookSpecificReaderSettings
-                );
-
-                // 更新视图状态
-                this.store.update((state) => {
-                    const viewState = state.viewStates[key];
-                    if (!viewState) return state;
-
-                    return {
-                        ...state,
-                        viewStates: {
-                            ...state.viewStates,
-                            [key]: {
-                                ...viewState,
-                                key,
-                                isPrimary,
-                                loading: false,
-                                inited: false,
-                                error: null,
-                                readerSettings: mergedReaderSettings,
-                                bookDoc,
-                                progress: restoredProgress ?? viewState.progress,
-                                gridInsets: viewState.gridInsets ?? null
-                            }
-                        }
-                    };
-                });
-
-                // 成功加载，退出重试循环
-                return;
-            } catch (error) {
-                lastError = error instanceof Error ? error : new Error(String(error));
-                retryCount++;
-
-                // 如果是最后一次尝试，设置错误状态
-                if (retryCount > maxRetries) {
-                    console.error(
-                        `Failed to initialize view state after ${maxRetries + 1} attempts:`,
-                        lastError
-                    );
-                    const errorMessage = this.getErrorMessage(lastError, book);
-                    this.store.update((state) => {
-                        const viewState = state.viewStates[key];
-                        if (!viewState) return state;
-
-                        return {
-                            ...state,
-                            viewStates: {
-                                ...state.viewStates,
-                                [key]: {
-                                    ...viewState,
-                                    loading: false,
-                                    inited: false,
-                                    error: errorMessage
-                                }
-                            }
-                        };
-                    });
-                    return;
-                }
-
-                // 等待后重试（指数退避）
-                const delay = Math.min(1000 * Math.pow(2, retryCount - 1), 5000);
-                console.warn(
-                    `Failed to load book (attempt ${retryCount}/${maxRetries + 1}), retrying in ${delay}ms...`,
-                    lastError
-                );
-                await new Promise((resolve) => setTimeout(resolve, delay));
-            }
+            }));
         }
     }
 
@@ -914,11 +765,15 @@ class ReaderStore {
      * 清除视图状态
      */
     clearViewState(key: string): void {
+        this.sessions.get(key)?.dispose();
+        this.sessions.delete(key);
         this.store.update((state) => {
             const viewStates = { ...state.viewStates };
             delete viewStates[key];
             return {
                 ...state,
+                bookKeys: state.bookKeys.filter((item) => item !== key),
+                hoveredBookKey: state.hoveredBookKey === key ? null : state.hoveredBookKey,
                 viewStates
             };
         });

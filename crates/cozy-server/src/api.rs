@@ -157,6 +157,7 @@ pub async fn get_progress(
 
 #[derive(Deserialize)]
 pub struct CommitProgressRequest {
+    pub progress: Option<serde_json::Value>,
     pub locator: Locator,
     pub device: String,
 }
@@ -166,26 +167,9 @@ pub async fn commit_progress(
     Path(uuid): Path<String>,
     Json(req): Json<CommitProgressRequest>,
 ) -> Result<StatusCode, ApiError> {
-    Progress::new(state.pool.clone())
-        .commit(&uuid, &req.locator, &req.device)
+    Progress::synced(state.pool)
+        .commit_with_progress(&uuid, &req.locator, &req.device, req.progress)
         .await?;
-
-    // 同步：记录 op log 与该设备位置（per-device lastLocator）
-    let sync = cozy_core::Sync::new(state.pool.clone());
-    let payload = serde_json::json!({ "locator": req.locator });
-    let _ = sync
-        .append(&cozy_core::NewSyncOp {
-            device: &req.device,
-            aggregate: "progress",
-            aggregate_id: &uuid,
-            op: "update",
-            payload: Some(&payload),
-            ts: now_millis(),
-        })
-        .await;
-    let _ = sync
-        .set_device_locator(&uuid, &req.device, &req.locator)
-        .await;
 
     state
         .events

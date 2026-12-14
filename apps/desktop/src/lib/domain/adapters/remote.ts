@@ -14,6 +14,7 @@ import type {
     Locator,
     ProgressPort,
     ProgressState,
+    ReadingProgress,
     SearchHit,
     SearchPort,
     SearchQuery,
@@ -166,10 +167,16 @@ export class RemoteProgressPort implements ProgressPort {
         return this.client.get<ProgressState>(`/api/books/${encodeURIComponent(id)}/progress`);
     }
 
-    async commitProgress(id: BookId, locator: Locator, device: DeviceId): Promise<void> {
+    async commitProgress(
+        id: BookId,
+        locator: Locator,
+        device: DeviceId,
+        progress?: ReadingProgress
+    ): Promise<void> {
         await this.client.post<void>(`/api/books/${encodeURIComponent(id)}/progress`, {
             locator,
-            device
+            device,
+            progress
         });
         domainEvents.publish({ type: 'progress_changed', bookId: id, locator });
     }

@@ -1,20 +1,29 @@
 import type { Book } from '@cozy-reader/database';
 import type { BookDoc } from '../types';
 import type { FileSource } from '$lib/domain/ports';
-import { DocumentLoader } from '../document';
-import { exists, getFileInfo } from '../../apis/fs';
+import { exists, getFileInfo, read_file_to_string } from '../../apis/fs';
 import { resolveAssetUrl } from '$lib/platform/assetUrl';
 
-/**
- * DocumentService - 文档加载服务
- * 按 FileSource 三 kind 分发，最终都汇入 DocumentLoader(file).open()。
- * web 端只是 local-path 换成 url，其余代码不动。
- */
+/** 统一读取本地路径、远程 URL 和内存文件。 */
 export class DocumentService {
+    async loadTextSource(source: FileSource, signal: AbortSignal): Promise<string> {
+        signal.throwIfAborted();
+        if (source.kind === 'local-path') return read_file_to_string({ path: source.path });
+        if (source.kind === 'file') return source.file.text();
+        const response = await fetch(source.url, { signal });
+        if (!response.ok)
+            throw new Error(`读取文本失败: ${response.status} ${response.statusText}`);
+        return response.text();
+    }
+
     /**
      * 将 FileSource 解析为 File 对象（整文件，无流式）。
      */
-    async resolveFile(source: FileSource): Promise<File> {
+    async resolveFile(
+        source: FileSource,
+        signal?: AbortSignal,
+        originalPath?: string
+    ): Promise<File> {
         if (source.kind === 'file') return source.file;
 
         if (source.kind === 'local-path') {
@@ -24,7 +33,7 @@ export class DocumentService {
             }
             const fileInfo = await getFileInfo(source.path);
             const fileUrl = await resolveAssetUrl(source.path);
-            const response = await fetch(fileUrl);
+            const response = await fetch(fileUrl, { signal });
             if (!response.ok) {
                 throw new Error(`Failed to load book file: ${response.statusText}`);
             }
@@ -35,12 +44,16 @@ export class DocumentService {
         }
 
         // url：web/桌面连服务端，整文件 GET
-        const response = await fetch(source.url);
+        const response = await fetch(source.url, { signal });
         if (!response.ok) {
             throw new Error(`Failed to load book file: ${response.statusText}`);
         }
         const blob = await response.blob();
-        const name = source.url.split(/[\\/]/).pop()?.split('?')[0] || 'book';
+        // 远程文件地址通常以 /file 结尾，CBZ、FB2 等解析器仍需要原文件扩展名。
+        const name =
+            originalPath?.split(/[\\/]/).pop() ||
+            source.url.split(/[\\/]/).pop()?.split('?')[0] ||
+            'book';
         return new File([blob], name, {
             type: blob.type || 'application/octet-stream'
         });
@@ -49,8 +62,15 @@ export class DocumentService {
     /**
      * 从 FileSource 加载书籍内容
      */
-    async loadBookSource(source: FileSource): Promise<BookDoc> {
-        const file = await this.resolveFile(source);
+    async loadBookSource(
+        source: FileSource,
+        signal?: AbortSignal,
+        originalPath?: string
+    ): Promise<BookDoc> {
+        const file = await this.resolveFile(source, signal, originalPath);
+        signal?.throwIfAborted();
+        const { DocumentLoader } = await import('../document');
+        signal?.throwIfAborted();
         const loader = new DocumentLoader(file);
         const { book: bookDoc } = await loader.open();
         return bookDoc;

@@ -122,6 +122,8 @@ export type PendingSaveControllerOptions<TKey, TValue> = {
 export type PendingSaveController<TKey, TValue> = {
     /** 记录某个 key 的最新快照，并按 debounceMs 安排后台保存。 */
     schedule(key: TKey, value: TValue): void;
+    /** 读取排队或写入中的最新快照，供视图在保存完成前重新打开。 */
+    getPending(key: TKey): TValue | undefined;
     /** 是否还有 dirty 快照或正在进行的保存。 */
     hasPending(): boolean;
     /** 取消 timer 并立即保存所有 key 的最新快照。 */

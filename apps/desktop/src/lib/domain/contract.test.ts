@@ -1,3 +1,5 @@
+import { BookService } from '@cozy-reader/database';
+import { verifyProgressSnapshot } from './progressContract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Book, Comment, DatabaseResult } from '@cozy-reader/database';
 
@@ -123,7 +125,7 @@ function makeBook(id: number, path: string): Book {
 }
 
 import { createLocalPorts, getDeviceId } from './adapters/local';
-import { DomainEventBus } from './events/bus';
+import { DomainEventBus, domainEvents } from './events/bus';
 import type { DomainPorts } from './ports';
 
 /**
@@ -176,6 +178,28 @@ function runContractSuite(name: string, createPorts: () => DomainPorts) {
             expect((await ports.library.getBookByPath('/a.epub'))?.uuid).toBe(id);
             await ports.library.removeBook(id);
             expect(await ports.library.getBookByPath('/a.epub')).toBeNull();
+        });
+
+        it('完整快照替换展示字段，旧调用保留展示字段', () => verifyProgressSnapshot(ports));
+
+        it('进度写入失败时不发布事件且不改变原进度', async () => {
+            const id = await ports.library.importBook({ kind: 'local-path', path: '/failed.epub' });
+            const before = await ports.progress.getProgress(id);
+            const publish = vi.spyOn(domainEvents, 'publish');
+            try {
+                vi.mocked(BookService.update).mockResolvedValueOnce({
+                    success: false,
+                    error: 'disk full'
+                });
+                const locator = { kind: 'epub-cfi' as const, cfi: 'epubcfi(/6/4!/2)' };
+                await expect(
+                    ports.progress.commitProgress(id, locator, 'dev', { currentPage: 2 })
+                ).rejects.toThrow('disk full');
+                expect(publish).not.toHaveBeenCalled();
+                expect(await ports.progress.getProgress(id)).toEqual(before);
+            } finally {
+                publish.mockRestore();
+            }
         });
 
         it('commitProgress 落盘 locator 并可回读（往返）', async () => {

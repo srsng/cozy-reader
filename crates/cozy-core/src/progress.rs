@@ -26,22 +26,27 @@ pub enum ProgressError {
     Serde(#[from] serde_json::Error),
 }
 
-fn now_secs() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs() as i64
-}
-
 /// ProgressPort 的 Rust 实现：唯一真相 books.current_progress。
 /// 核心对 epub-cfi 不透明存储，不解析路径、不接触 DOM。
 pub struct Progress {
     pool: SqlitePool,
+    log_sync: bool,
 }
 
 impl Progress {
     pub fn new(pool: SqlitePool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            log_sync: false,
+        }
+    }
+
+    /// 服务端将设备位置和同步日志与书籍进度一并提交，本地库不对外发布操作。
+    pub fn synced(pool: SqlitePool) -> Self {
+        Self {
+            pool,
+            log_sync: true,
+        }
     }
 
     pub async fn get(&self, book_uuid: &str) -> Result<ProgressState, ProgressError> {
@@ -70,36 +75,68 @@ impl Progress {
         })
     }
 
-    /// 提交进度：合并 locator 到 current_progress，更新 last_read_at。
-    /// device 参数为未来 per-device lastLocator 预留（阶段 3 同步用）。
     pub async fn commit(
         &self,
         book_uuid: &str,
         locator: &Locator,
-        _device: &str,
+        device: &str,
     ) -> Result<(), ProgressError> {
-        let state = self.get(book_uuid).await?;
-        let mut progress = state.progress;
+        self.commit_with_progress(book_uuid, locator, device, None)
+            .await
+    }
+
+    pub async fn commit_with_progress(
+        &self,
+        book_uuid: &str,
+        locator: &Locator,
+        device: &str,
+        snapshot: Option<serde_json::Value>,
+    ) -> Result<(), ProgressError> {
+        use crate::{NewSyncOp, Sync};
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let (id, raw): (i64, String) = sqlx::query_as(
+            "SELECT id, current_progress FROM books
+             WHERE uuid=? AND owner_id=? AND deleted_at IS NULL",
+        )
+        .bind(book_uuid)
+        .bind(LOCAL_OWNER)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| ProgressError::NotFound(book_uuid.into()))?;
+        let mut progress = match snapshot {
+            Some(value) => value,
+            None => serde_json::from_str(&raw)?,
+        };
         if !progress.is_object() {
             progress = serde_json::json!({});
         }
         progress["locator"] = serde_json::to_value(locator)?;
-
-        let result = sqlx::query(
-            "UPDATE books SET current_progress=?, last_read_at=?, updated_at=?
-             WHERE uuid=? AND owner_id=? AND deleted_at IS NULL",
-        )
-        .bind(progress.to_string())
-        .bind(now_secs())
-        .bind(now_secs())
-        .bind(book_uuid)
-        .bind(LOCAL_OWNER)
-        .execute(&self.pool)
-        .await?;
-
-        if result.rows_affected() == 0 {
-            return Err(ProgressError::NotFound(book_uuid.to_string()));
+        let now = crate::sync::now_millis();
+        sqlx::query("UPDATE books SET current_progress=?, last_read_at=?, updated_at=? WHERE id=?")
+            .bind(progress.to_string())
+            .bind(now / 1000)
+            .bind(now / 1000)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        Sync::replace_device_locator(&mut tx, id, device, &progress["locator"].to_string(), now)
+            .await?;
+        if self.log_sync {
+            let payload = serde_json::json!({ "locator": locator });
+            Sync::append_in(
+                &mut tx,
+                &NewSyncOp {
+                    device,
+                    aggregate: "progress",
+                    aggregate_id: book_uuid,
+                    op: "update",
+                    payload: Some(&payload),
+                    ts: now,
+                },
+            )
+            .await?;
         }
+        tx.commit().await?;
         Ok(())
     }
 }

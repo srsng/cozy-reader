@@ -32,19 +32,11 @@ export function useSidebarSearch(options: UseSidebarSearchOptions) {
 
     const viewState = $derived(readerStore.getViewState(bookKey));
     const view = $derived(viewState?.view);
-    const bookData = $derived(bookDataStore.getBookData(bookKey));
     const progress = $derived(viewState?.progress);
     const config = $derived(bookDataStore.getConfig(bookKey));
 
-    const primaryLang = $derived(
-        bookData?.bookDoc?.metadata?.language
-            ? Array.isArray(bookData.bookDoc.metadata.language)
-                ? bookData.bookDoc.metadata.language[0] || 'en'
-                : typeof bookData.bookDoc.metadata.language === 'string'
-                  ? bookData.bookDoc.metadata.language
-                  : 'en'
-            : 'en'
-    );
+    const language = $derived(viewState?.bookDoc?.metadata.language);
+    const primaryLang = $derived((Array.isArray(language) ? language[0] : language) || 'en');
 
     const searchConfig = $derived(
         (config?.searchConfig as BookSearchConfig) || {

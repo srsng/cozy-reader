@@ -4,7 +4,6 @@
  */
 
 import { readerStore } from '../stores/readerStore';
-import { bookDataStore } from '../stores/bookDataStore';
 import type { FoliateViewElement } from '../types';
 import type { ReaderSettings } from '../settings';
 
@@ -110,8 +109,8 @@ export function usePagination(
 } {
     const handlePageFlip = async (msg: MessageEvent | CustomEvent | MouseEvent): Promise<void> => {
         const viewState = readerStore.getViewState(bookKey);
-        const bookData = bookDataStore.getBookData(bookKey);
-        if (!viewState?.inited || !bookData) return;
+        if (!viewState?.inited) return;
+        const isFixedLayout = viewState.capabilities?.fixedLayout;
 
         if (msg instanceof MessageEvent) {
             if (msg.data && msg.data.bookKey === bookKey) {
@@ -171,7 +170,7 @@ export function usePagination(
                 } else if (
                     msg.data.type === 'iframe-wheel' &&
                     !readerSettings.scrolled &&
-                    (!bookData.isFixedLayout || (readerSettings.zoomLevel ?? 100) <= 100)
+                    (!isFixedLayout || (readerSettings.zoomLevel ?? 100) <= 100)
                 ) {
                     const { deltaY } = msg.data;
                     if (deltaY > 0) {
@@ -201,7 +200,7 @@ export function usePagination(
                 }
             } else if (
                 msg.type === 'touch-swipe' &&
-                bookData.isFixedLayout &&
+                isFixedLayout &&
                 readerSettings &&
                 (readerSettings.zoomLevel ?? 100) <= 100
             ) {
@@ -238,12 +237,9 @@ export function usePagination(
     ): void => {
         const renderer = viewRef.current?.renderer;
         const readerSettings = readerStore.getReaderSettings(bookKey);
-        const bookData = bookDataStore.getBookData(bookKey);
+        if (!renderer || !readerSettings) return;
 
-        if (!renderer || !readerSettings || !bookData) return;
-
-        // 固定布局不支持连续滚动
-        if (bookData.bookDoc?.rendition?.layout === 'pre-paginated') return;
+        if (!readerStore.getViewState(bookKey)?.capabilities?.continuousScroll) return;
 
         if (readerSettings.scrolled && readerSettings.continuousScroll) {
             const start = renderer.start ?? 0;

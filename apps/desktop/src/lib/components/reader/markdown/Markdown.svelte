@@ -1,12 +1,13 @@
 <script lang="ts" module>
+    import type { Book } from '@cozy-reader/database';
     import MarkdownContent from './MarkdownContent.svelte';
     import { lexMarkdown } from './math';
     import { serializeMarkdownCopyFragment } from './markdown-copy';
 
     interface Props {
         filePath: string;
-        content: string | undefined;
-        bookKey?: string;
+        content?: string;
+        book?: Book;
     }
 
     function handleCopy(event: ClipboardEvent) {
@@ -47,30 +48,26 @@
 </script>
 
 <script lang="ts">
-    import { onMount, onDestroy, tick } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import { readerStore } from '$lib/reader/stores/readerStore';
     import {
-        textOffsetOf,
         rangeAtTextOffset,
         textProgressLocator,
         textOffsetFromLocator
     } from '$lib/reader/utils/textProgress';
     import { debounce } from '$lib/reader/utils/debounce';
 
-    const { content, filePath, bookKey }: Props = $props();
+    import { makeBookKey } from '$lib/reader/utils/bookKey';
 
-    const tokens = $derived(lexMarkdown(content ?? ''));
+    const { content, filePath, book }: Props = $props();
+    let bookKey: string;
+
+    let loadedText = $state<string | null>(null);
+    let loadError = $state<string | null>(null);
+    const tokens = $derived(lexMarkdown(loadedText ?? content ?? ''));
 
     let containerRef: HTMLDivElement | null = $state(null);
-    let ready = $state(false);
-
-    const saveProgress = debounce(() => {
-        if (!bookKey || !containerRef || !ready) return;
-        const scrollEl = document.scrollingElement ?? document.documentElement;
-        const max = scrollEl.scrollHeight - scrollEl.clientHeight;
-        const fraction = max > 0 ? scrollEl.scrollTop / max : 0;
-        const total = containerRef.textContent?.length ?? 0;
-        const current = Math.round(fraction * total);
+    const saveProgress = debounce((fraction: number, current: number) => {
         readerStore.setProgress(
             bookKey,
             '',
@@ -83,14 +80,33 @@
         );
     }, 500);
 
-    const onScroll = () => saveProgress();
+    function onScroll() {
+        if (!containerRef) return;
+        const scrollEl = document.scrollingElement ?? document.documentElement;
+        const max = scrollEl.scrollHeight - scrollEl.clientHeight;
+        const fraction = max > 0 ? scrollEl.scrollTop / max : 0;
+        saveProgress(fraction, Math.round(fraction * (containerRef.textContent?.length ?? 0)));
+    }
 
-    onMount(async () => {
-        if (!bookKey) return;
+    let disposed = false;
+
+    async function restoreProgress(book: Book) {
+        await readerStore.initViewState(book, bookKey, {
+            renderer: 'text',
+            progressInput: saveProgress
+        });
+        if (disposed) return;
+        const state = readerStore.getViewState(bookKey);
+        if (state?.textContent == null) {
+            loadError = state?.error ?? '无法读取文本';
+            return;
+        }
+        loadedText = state.textContent;
         await tick();
+        if (disposed || !containerRef) return;
         const progress = readerStore.getProgress(bookKey);
         const offset = textOffsetFromLocator(progress?.locator);
-        if (offset !== null && containerRef) {
+        if (offset !== null) {
             const range = rangeAtTextOffset(containerRef, offset);
             if (range) {
                 const rect = range.getBoundingClientRect();
@@ -98,20 +114,30 @@
                 scrollEl.scrollTop = rect.top + scrollEl.scrollTop - 100;
             }
         }
-        ready = true;
+        readerStore.setViewInited(bookKey, true);
         window.addEventListener('scroll', onScroll, { passive: true });
-    });
+    }
 
-    onDestroy(() => {
-        if (typeof window !== 'undefined') {
+    onMount(() => {
+        if (!book) return;
+        bookKey = makeBookKey(book.uuid);
+        void restoreProgress(book).catch((error) => {
+            if (!disposed) loadError = error instanceof Error ? error.message : String(error);
+        });
+        return () => {
+            disposed = true;
             window.removeEventListener('scroll', onScroll);
-        }
-        saveProgress.flush();
+            readerStore.clearViewState(bookKey);
+        };
     });
 </script>
 
 <div class="markdown" bind:this={containerRef} oncopy={handleCopy}>
-    {#if tokens}
+    {#if loadError}
+        <p role="alert">{loadError}</p>
+    {:else if book && loadedText === null}
+        <p role="status">正在加载书籍…</p>
+    {:else if tokens}
         <MarkdownContent type="init" {tokens} mdSrcPath={filePath} />
     {/if}
 </div>

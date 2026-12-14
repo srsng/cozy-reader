@@ -15,6 +15,7 @@ import type {
     Locator,
     ProgressPort,
     ProgressState,
+    ReadingProgress,
     SearchHit,
     SearchPort,
     SearchQuery,
@@ -86,8 +87,13 @@ export class CoreProgressPort implements ProgressPort {
         return invoke<ProgressState>('core_get_progress', { uuid: id });
     }
 
-    async commitProgress(id: BookId, locator: Locator, device: DeviceId): Promise<void> {
-        await invoke<void>('core_commit_progress', { uuid: id, locator, device });
+    async commitProgress(
+        id: BookId,
+        locator: Locator,
+        device: DeviceId,
+        progress?: ReadingProgress
+    ): Promise<void> {
+        await invoke<void>('core_commit_progress', { uuid: id, locator, device, progress });
         domainEvents.publish({ type: 'progress_changed', bookId: id, locator });
     }
 }

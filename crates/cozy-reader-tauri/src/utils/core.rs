@@ -101,12 +101,15 @@ pub async fn core_get_progress(uuid: String) -> Result<ProgressState, String> {
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn core_commit_progress(
+    progress: Option<serde_json::Value>,
     uuid: String,
     locator: Locator,
     device: String,
 ) -> Result<(), String> {
     let p = Progress::new(pool().await?.clone());
-    p.commit(&uuid, &locator, &device).await.map_err(err)
+    p.commit_with_progress(&uuid, &locator, &device, progress)
+        .await
+        .map_err(err)
 }
 
 // ===== Annotations =====

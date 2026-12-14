@@ -5,7 +5,7 @@
 
 import { writable, type Writable, get } from 'svelte/store';
 import type { Book } from '@cozy-reader/database';
-import type { BookDoc, BookConfig, BookNote, BookSearchConfig } from '../types';
+import type { BookConfig, BookNote, BookSearchConfig } from '../types';
 import { parseBookUuid } from '../utils/bookKey';
 
 /**
@@ -21,10 +21,6 @@ export interface BookData {
     file: File | null;
     /** 书籍配置 */
     config: BookConfig | null;
-    /** 书籍文档对象 */
-    bookDoc: BookDoc | null;
-    /** 是否为固定布局 */
-    isFixedLayout?: boolean;
 }
 
 /**
@@ -91,8 +87,7 @@ class BookDataStore {
             id,
             book: null,
             file: null,
-            config: null,
-            bookDoc: null
+            config: null
         };
 
         this.store.update((state) => ({

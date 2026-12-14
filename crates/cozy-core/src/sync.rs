@@ -46,7 +46,7 @@ pub enum SyncError {
     Serde(#[from] serde_json::Error),
 }
 
-fn now_millis() -> i64 {
+pub(crate) fn now_millis() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -66,6 +66,13 @@ impl Sync {
 
     /// 追加操作，返回分配的 seq。
     pub async fn append(&self, op: &NewSyncOp<'_>) -> Result<i64, SyncError> {
+        Ok(Self::append_in(&mut *self.pool.acquire().await?, op).await?)
+    }
+
+    pub(crate) async fn append_in(
+        conn: &mut sqlx::SqliteConnection,
+        op: &NewSyncOp<'_>,
+    ) -> Result<i64, sqlx::Error> {
         let payload = op.payload.map(|v| v.to_string());
         let result = sqlx::query(
             "INSERT INTO sync_ops (owner_id, device, aggregate, aggregate_id, op, payload, ts)
@@ -78,7 +85,7 @@ impl Sync {
         .bind(op.op)
         .bind(payload)
         .bind(op.ts)
-        .execute(&self.pool)
+        .execute(&mut *conn)
         .await?;
         Ok(result.last_insert_rowid())
     }
@@ -113,9 +120,26 @@ impl Sync {
         locator: &Locator,
     ) -> Result<(), SyncError> {
         let book_id = self.book_row_id(book_uuid).await?;
-        let json = serde_json::to_string(locator)?;
-        let now = now_millis();
+        let mut tx = self.pool.begin().await?;
+        Self::replace_device_locator(
+            &mut tx,
+            book_id,
+            device,
+            &serde_json::to_string(locator)?,
+            now_millis(),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
 
+    pub(crate) async fn replace_device_locator(
+        conn: &mut sqlx::SqliteConnection,
+        book_id: i64,
+        device: &str,
+        json: &str,
+        now: i64,
+    ) -> Result<(), sqlx::Error> {
         // 同 (book, device) 只保留一条：先删后插（表无复合主键，避免引入重建迁移）
         sqlx::query(
             "DELETE FROM device_progress WHERE book_id = ? AND device = ? AND owner_id = ?",
@@ -123,7 +147,7 @@ impl Sync {
         .bind(book_id)
         .bind(device)
         .bind(LOCAL_OWNER)
-        .execute(&self.pool)
+        .execute(&mut *conn)
         .await?;
         sqlx::query(
             "INSERT INTO device_progress (owner_id, book_id, device, locator, updated_at)
@@ -134,7 +158,7 @@ impl Sync {
         .bind(device)
         .bind(json)
         .bind(now)
-        .execute(&self.pool)
+        .execute(&mut *conn)
         .await?;
         Ok(())
     }

@@ -13,6 +13,7 @@ import type {
     FileSource,
     Locator,
     ProgressState,
+    ReadingProgress,
     SearchHit,
     SearchQuery,
     SettingsPatch,
@@ -37,7 +38,13 @@ export interface LibraryPort {
 
 export interface ProgressPort {
     getProgress(id: BookId): Promise<ProgressState>;
-    commitProgress(id: BookId, locator: Locator, device: DeviceId): Promise<void>;
+    /** 快照替换展示字段，省略时保留原值。位置始终以 locator 参数为准。 */
+    commitProgress(
+        id: BookId,
+        locator: Locator,
+        device: DeviceId,
+        progress?: ReadingProgress
+    ): Promise<void>;
 }
 
 export interface AnnotationPort {

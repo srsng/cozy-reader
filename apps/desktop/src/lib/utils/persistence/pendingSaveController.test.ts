@@ -23,6 +23,8 @@ describe('createPendingSaveController', () => {
         controller.schedule('book-1', 1);
         controller.schedule('book-1', 2);
 
+        expect(controller.getPending('book-1')).toBe(2);
+        expect(controller.getPending('book-2')).toBeUndefined();
         expect(controller.hasPending()).toBe(true);
         await vi.advanceTimersByTimeAsync(99);
         expect(save).not.toHaveBeenCalled();
@@ -31,6 +33,7 @@ describe('createPendingSaveController', () => {
 
         expect(save).toHaveBeenCalledOnce();
         expect(save).toHaveBeenCalledWith('book-1', 2, { reason: 'debounce' });
+        expect(controller.getPending('book-1')).toBeUndefined();
         expect(controller.hasPending()).toBe(false);
     });
 

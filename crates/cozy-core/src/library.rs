@@ -191,12 +191,12 @@ impl Library {
         let notes = patch.notes.clone().unwrap_or(book.notes);
         let upload_policy = patch.upload_policy.clone().unwrap_or(book.upload_policy);
         let content_hash = patch.content_hash.clone().unwrap_or(book.content_hash);
-        let last_read_at = patch.last_read_at.unwrap_or(book.last_read_at);
-        let current_progress = patch
-            .current_progress
-            .clone()
-            .unwrap_or(Some(book.current_progress))
-            .unwrap_or(serde_json::Value::Null);
+        let current_progress = patch.current_progress.as_ref().map(|value| {
+            value
+                .as_ref()
+                .unwrap_or(&serde_json::Value::Null)
+                .to_string()
+        });
         let reader_settings = patch
             .reader_settings
             .clone()
@@ -212,7 +212,8 @@ impl Library {
 
         sqlx::query(
             "UPDATE books SET title=?, author=?, cover=?, status=?, rating=?, notes=?,
-             upload_policy=?, content_hash=?, last_read_at=?, current_progress=?, reader_settings=?,
+             upload_policy=?, content_hash=?, last_read_at=CASE WHEN ? THEN ? ELSE last_read_at END,
+             current_progress=COALESCE(?, current_progress), reader_settings=?,
              read_characters=?, reading_time=?, file_size=?, updated_at=?
              WHERE uuid=? AND owner_id=? AND deleted_at IS NULL",
         )
@@ -224,8 +225,9 @@ impl Library {
         .bind(notes)
         .bind(upload_policy)
         .bind(content_hash)
-        .bind(last_read_at)
-        .bind(current_progress.to_string())
+        .bind(patch.last_read_at.is_some())
+        .bind(patch.last_read_at.flatten())
+        .bind(current_progress)
         .bind(reader_settings.to_string())
         .bind(read_characters)
         .bind(reading_time)

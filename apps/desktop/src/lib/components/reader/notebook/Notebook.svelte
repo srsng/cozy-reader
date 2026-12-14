@@ -37,7 +37,7 @@
     const view = $derived(viewState?.view);
     const readerSettings = $derived(viewState?.readerSettings);
     const bookData = $derived(bookDataStore.getBookData(bookKey));
-    const bookDoc = $derived(bookData?.bookDoc);
+    const bookDoc = $derived(viewState?.bookDoc);
     const notebookNewAnnotation = $derived(notebookStore.getNewAnnotation());
     const notebookEditAnnotation = $derived(notebookStore.getEditAnnotation());
 

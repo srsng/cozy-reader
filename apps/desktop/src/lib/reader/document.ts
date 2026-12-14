@@ -149,7 +149,8 @@ export class DocumentLoader {
      */
     private isCBZ(): boolean {
         return (
-            this.file.type === 'application/vnd.comicbook+zip' || this.file.name.endsWith('.cbz')
+            this.file.type === 'application/vnd.comicbook+zip' ||
+            this.file.name.toLowerCase().endsWith('.cbz')
         );
     }
 
@@ -158,7 +159,8 @@ export class DocumentLoader {
      */
     private isFB2(): boolean {
         return (
-            this.file.type === 'application/x-fictionbook+xml' || this.file.name.endsWith('.fb2')
+            this.file.type === 'application/x-fictionbook+xml' ||
+            this.file.name.toLowerCase().endsWith('.fb2')
         );
     }
 
@@ -168,8 +170,8 @@ export class DocumentLoader {
     private isFBZ(): boolean {
         return (
             this.file.type === 'application/x-zip-compressed-fb2' ||
-            this.file.name.endsWith('.fb2.zip') ||
-            this.file.name.endsWith('.fbz')
+            this.file.name.toLowerCase().endsWith('.fb2.zip') ||
+            this.file.name.toLowerCase().endsWith('.fbz')
         );
     }
 

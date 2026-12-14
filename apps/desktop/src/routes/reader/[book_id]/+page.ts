@@ -1,7 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { getPorts } from '$lib/domain';
-import { read_file_to_string, getFileInfo } from '$lib/apis/fs';
-import type { FileInfo } from '$lib/backend/types/FileInfo';
+import { selectRenderer } from '$lib/reader/engine/selectRenderer';
 
 export const prerender = false;
 
@@ -25,44 +24,13 @@ export async function load({ params }) {
             });
         }
 
-        // 2. 使用后端 API 获取文件信息（格式、大小、是否文本等）
-        let fileInfo: FileInfo;
         try {
-            fileInfo = await getFileInfo(book.path);
+            const renderer = await selectRenderer(book);
+            return { book_id: bookId, book, filePath: book.path, renderer };
         } catch (infoErr: any) {
             throw error(500, {
                 message: `获取文件信息失败: ${infoErr.message || infoErr}`
             });
-        }
-
-        // 3. 如果是文本格式（txt/md/markdown/html），读取文件内容
-        // 如果是二进制格式（epub/pdf/mobi等），只返回文件路径，由 FoliateReader 处理
-        if (fileInfo.is_text) {
-            try {
-                const content = await read_file_to_string({ path: book.path });
-                return {
-                    book_id: bookId,
-                    book: book,
-                    filePath: book.path,
-                    format: fileInfo.format,
-                    content: content,
-                    isText: true
-                };
-            } catch (readErr: any) {
-                throw error(500, {
-                    message: `读取文件失败: ${readErr.message || readErr}`
-                });
-            }
-        } else {
-            // EPUB/PDF/MOBI 等格式，直接返回文件路径
-            // 前端会使用 convertFileSrc 转换为 URL，然后传给 foliate-view
-            return {
-                book_id: bookId,
-                book: book,
-                filePath: book.path,
-                format: fileInfo.format,
-                isText: false
-            };
         }
     } catch (err: any) {
         // 如果是已经抛出的error，直接重新抛出

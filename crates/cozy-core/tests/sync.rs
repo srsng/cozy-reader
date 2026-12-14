@@ -189,3 +189,53 @@ async fn latest_seq_zero_when_empty() {
     assert_eq!(sync.latest_seq().await.unwrap(), 0);
     assert!(sync.ops_since(0, 10).await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn progress_snapshot_and_sync_are_atomic() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = open_books_pool(dir.path().join("books.db").to_str().unwrap())
+        .await
+        .unwrap();
+    let uuid = Library::new(pool.clone())
+        .import_book("/a.epub", "A", "epub")
+        .await
+        .unwrap();
+    let sync = Sync::new(pool.clone());
+    let local = cozy_core::Progress::new(pool.clone());
+    local
+        .commit(&uuid, &locator("local"), "desktop")
+        .await
+        .unwrap();
+    assert_eq!(sync.latest_seq().await.unwrap(), 0);
+
+    let progress = cozy_core::Progress::synced(pool.clone());
+    let first = locator("first");
+    progress
+        .commit_with_progress(
+            &uuid,
+            &first,
+            "phone",
+            Some(json!({"locator":locator("stale"),"percent":42})),
+        )
+        .await
+        .unwrap();
+    let state = progress.get(&uuid).await.unwrap();
+    assert_eq!(state.progress, json!({"locator":first,"percent":42}));
+    let ops = sync.ops_since(0, 10).await.unwrap();
+    assert_eq!(ops.len(), 1);
+    assert_eq!(ops[0].payload, Some(json!({"locator":first})));
+    assert_eq!(ops[0].aggregate_id, uuid);
+
+    sqlx::query("CREATE TRIGGER fail_progress BEFORE INSERT ON sync_ops BEGIN SELECT RAISE(ABORT, 'log unavailable'); END").execute(&pool).await.unwrap();
+    let err = progress
+        .commit(&uuid, &locator("second"), "phone")
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("log unavailable"));
+    assert_eq!(progress.get(&uuid).await.unwrap().progress, state.progress);
+    assert_eq!(
+        sync.device_locator(&uuid, "phone").await.unwrap(),
+        Some(first)
+    );
+    assert_eq!(sync.latest_seq().await.unwrap(), ops[0].seq);
+}
