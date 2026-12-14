@@ -1,87 +1,8 @@
 # 交互模块设计与架构
 
-## 文档定位
+模块入口和常见改动见[交互模块说明](../apps/desktop/src/lib/interaction/README.md)。下文说明命令、菜单和快捷键如何共享执行结果，以及 UI 如何处理这些结果。
 
-本文描述 Cozy Reader 桌面端交互模块的当前设计与架构。重点是模块边界、分层职责、执行结果模型、错误传播路径、反馈策略和扩展方式。
-
-本文不是过程记录；所有内容均以稳定架构和维护约束为准。
-
-## 设计目标
-
-1. 用 `kernel + contributions + workbench` 三层结构承载全局交互系统。
-2. 用结构化 inspection / execution result 表达命令、菜单和快捷键的执行语义。
-3. 让 UI 通过 `WORKBENCH` facade 和 query facade 消费交互能力，避免直连底层 raw services。
-4. 保持 `interaction` 与 `reader` 的单向包边界：`reader -> interaction`。
-5. 让错误分类、执行阶段、用户反馈和 runtime 装配职责各自停留在清晰层次内。
-
-## 非目标
-
-1. `kernel` 不负责 toast、弹窗、文案或用户反馈策略。
-2. `interaction` 不包含 reader 专用命令、菜单、快捷键或 reader runtime。
-3. `workbench` public facade 不暴露 raw command、menu、context、keybinding service。
-4. 不引入全局反馈广播中心。
-5. 不为未知插件系统、事务系统或完整运行时 effect reporter 预留额外抽象。
-
-## 设计原则
-
-1. KISS：每一层只承担当前明确职责，不用泛化抽象掩盖边界问题。
-2. YAGNI：只保留当前代码已使用、测试可验证的扩展点。
-3. DRY：命令执行、菜单执行和快捷键触发都复用同一套详细执行结果，而不是各自定义布尔语义。
-4. SOLID：
-    - `kernel` 只负责纯交互核心能力。
-    - `contributions` 只负责 feature 交互声明。
-    - `workbench` 只负责应用级装配、query 和 UI-facing facade。
-    - UI 只负责展示、用户反馈和最终交互体验。
-
-## Keybinding 与 Shortcut 命名边界
-
-`keybinding` 是交互领域模型，负责按键组合注册、解析、优先级、用户覆盖、禁用、事件分发和命令执行。中文文档可称为“快捷键”，但代码中的交互领域命名应以 `keybinding` 为准。
-
-`shortcut` 只表示 UI 组件或第三方组件 API 中的展示术语，不作为 `interaction` 领域模型名。
-
-统一命名的动机是消除双事实来源：菜单贡献曾可手写 `defaultShortcut` 展示文本，与 action 注册的真实 keybinding 表达同一件事。一旦用户覆盖、禁用或平台选择了不同组合键，手写文本就会与真实绑定状态脱节。因此展示文本只能从合成后的 keybinding 集合派生；没有真实 keybinding 的命令不展示伪快捷键，这是预期行为而非回归。
-
-约束：
-
-1. `interaction` 领域层不提供 `ShortcutQuery`、`shortcutQuery` 或 `createShortcutQuery()`。
-2. `WorkbenchFacade` 不暴露独立的 `shortcutQuery` 或无真实调用点的 `keybindingQuery`。
-3. 命令面板条目字段使用 `keybindingLabel`，不使用 `shortcut`。
-4. `MenuContribution` 和 action definition 不提供 `defaultShortcut`；菜单贡献不能手写快捷键展示兜底文本。
-5. 快捷键展示文本只能从 `KeybindingManager` 合成后的有效 keybinding 集合派生。
-6. UI 组件 API 可以保留 `Command.Shortcut` 等 slot / 组件命名；这是展示层 API，不改变领域模型命名。
-7. WebView 中需要屏蔽的浏览器内建组合键按 keybinding 语义命名，例如 `blockedWebviewKeybindings` 和 `isBlockedWebviewKeybinding()`。
-8. 检查命名边界时应以 `apps/desktop/src/lib/interaction/**` 等领域路径为准，不用全仓库 `rg shortcut` 作为硬性准入条件。
-
-## 总体结构
-
-```text
-apps/desktop/src/lib/interaction/
-  kernel/
-    commands/
-    context/
-    keybindings/
-    menus/
-  contributions/
-    app-shell/
-    navigation/
-    theme/
-    window/
-    zoom/
-  workbench/
-    adapters/
-    queries/
-    runtime/
-
-apps/desktop/src/lib/reader/interaction/
-  ids.ts
-  contextKeys.ts
-  runtime.ts
-  actions.ts
-  contribution.ts
-  index.ts
-```
-
-核心依赖方向：
+## 交互依赖
 
 ```mermaid
 flowchart LR
@@ -96,147 +17,9 @@ flowchart LR
     ReaderInteraction --> Kernel
 ```
 
-约束：
+根布局创建服务并通过 `WORKBENCH` 向组件提供查询和执行接口。[WorkbenchFacade](../apps/desktop/src/lib/interaction/workbench/facade.ts) 定义了 UI 能使用的完整接口。底层服务和注册方法由装配代码通过 `WORKBENCH_RUNTIME` 访问。
 
-1. `kernel` 不依赖 `workbench`、`contributions`、UI、reader 或应用运行时状态。
-2. `contributions` 依赖 `kernel` 的通用协议，但不依赖 `workbench` 实例。
-3. `workbench` 可以依赖 `kernel`、`contributions` 和应用运行时状态。
-4. `interaction` 不得 import、导出或静态感知 `reader/interaction`。
-5. `reader/interaction` 可以依赖 `interaction` 暴露的通用协议。
-
-## 三层职责
-
-### `interaction/kernel`
-
-`kernel` 是纯交互内核，提供命令、菜单、快捷键和 context key 的基础能力。
-
-职责：
-
-1. 注册、检查和执行命令。
-2. 解析 context key 表达式并返回 `ContextKeyInspection`。
-3. 注册、检查和执行菜单贡献。
-4. 解析、合成和分发快捷键。
-5. 产出稳定的结构化执行结果和失败原因。
-
-不负责：
-
-1. 默认 app 命令或 reader 命令定义。
-2. 应用状态投影注册。
-3. UI 组件、toast、弹窗或文案。
-4. 应用级 service 单例。
-
-### `interaction/contributions`
-
-`contributions` 保存全局内建 feature 的交互声明。
-
-职责：
-
-1. 定义全局 app-shell、navigation、theme、window、zoom 等 feature 的命令、菜单、快捷键和 context projection。
-2. 提供 `InteractionContribution` / builder 协议。
-3. 提供 app scope command helper，例如 `defineKnownAction()`。
-4. 组合默认全局 contributions。
-
-不负责：
-
-1. 创建或持有运行时 service。
-2. reader 专用贡献。
-3. UI 查询模型。
-4. 反馈策略。
-
-### `interaction/workbench`
-
-`workbench` 是应用级装配层，也是普通 UI 的交互入口。
-
-职责：
-
-1. 创建 app 级交互运行时。
-2. 注册默认全局 contributions。
-3. 暴露 `WORKBENCH` public facade。
-4. 暴露 command palette、titlebar 等 query facade。
-5. 隔离 runtime/bootstrap 所需 raw services。
-
-不负责：
-
-1. 改写 `kernel` 的失败语义。
-2. 定义 feature 命令。
-3. 持有 UI 组件构造器。
-4. 直接内置 reader 特判。
-
-## Public Facade 与 Runtime 边界
-
-普通 UI 只能通过 `WORKBENCH` 注入 `WorkbenchFacade`。
-
-`WorkbenchFacade` 当前暴露：
-
-```ts
-type WorkbenchFacade = {
-    commandPaletteQuery: CommandPaletteQuery;
-    titleBarQuery: TitleBarQuery;
-    inspectCommand(invocation: CommandInvocation): CommandInspectionResult;
-    executeCommandDetailed(invocation: CommandInvocation): Promise<CommandExecutionResult>;
-    executeMenuContributionDetailed(contribution: MenuContribution): Promise<MenuExecutionResult>;
-    dispatchKeybindingEvent(event: KeyboardEvent): void;
-};
-```
-
-内部 runtime/bootstrap 才能使用 `WORKBENCH_RUNTIME`。
-
-`WorkbenchRuntimeServices` 包含 raw services：
-
-1. `contextKeys`
-2. `commandService`
-3. `commandRouter`
-4. `menuService`
-5. `keybindingManager`
-6. `registerCommandScope()`
-7. `registerContribution()`
-8. `registerContributions()`
-
-边界规则：
-
-1. 根布局创建 app services 后，只把 `facade` 作为 `WORKBENCH` provide 给普通 UI。
-2. `WORKBENCH_RUNTIME` 只允许 runtime/bootstrap 文件使用。
-3. `$lib/interaction/workbench` public barrel 不导出 `WORKBENCH_RUNTIME` 或 `createAppServices()`。
-4. 普通 UI 不注入 `COMMAND_SERVICE`、`COMMAND_ROUTER`、`MENU_SERVICE`、`CONTEXT_KEY_SERVICE` 或 `WORKBENCH_RUNTIME`。
-5. UI 如果需要只读展示数据，应通过 query facade，而不是自行组合 raw services。
-
-## Reader 边界
-
-`reader/interaction` 是 reader 自身的交互包。
-
-职责：
-
-1. 定义 reader command id 与 reader command scope。
-2. 定义 reader context key。
-3. 创建 reader command runtime。
-4. 创建 reader contribution。
-5. 提供 reader command invocation helper 和 detailed execution helper。
-
-公开接口包括：
-
-1. `ReaderCommandId`
-2. `READER_COMMAND_SCOPE`
-3. `ReaderContextKey`
-4. `createReaderCommandInvocation()`
-5. `executeReaderCommandDetailed()`
-6. `isCommandExecutionCommitted()`
-7. `createReaderCommandRuntime()`
-8. `createReaderContribution()`
-
-装配方式：
-
-1. reader route 注入内部 `WORKBENCH_RUNTIME`。
-2. reader 自己创建 runtime。
-3. reader 通过 `registerCommandScope()` 注册 reader scope。
-4. reader 通过 `registerContribution()` 注册 reader contribution。
-5. reader 卸载时 dispose scope 与 contribution。
-
-约束：
-
-1. `interaction` 不依赖 reader。
-2. reader UI 执行命令时走 `WORKBENCH` facade + `executeReaderCommandDetailed()`。
-3. reader 不提供绕开 workbench 的第二套公共装配入口。
-4. reader 不提供只返回 `boolean` 的执行 helper。
+[阅读器](../apps/desktop/src/lib/reader/interaction/README.md) 在路由挂载时注册自己的命令作用域和交互定义。阅读器组件通过 `executeReaderCommandDetailed()` 调用同一个 facade，路由卸载时释放注册。
 
 ## Context 模型
 
@@ -431,6 +214,8 @@ type CommandExecutionStage =
 `KeybindingManager` 管理快捷键注册、用户覆盖、禁用规则、事件分发和执行结果上报。
 
 ### 命名与展示派生
+
+领域模型用 `keybinding` 表示实际绑定，`Command.Shortcut` 等名称只用于 UI 展示。命令面板的 `keybindingLabel` 来自当前有效绑定，用户修改或禁用快捷键后，展示随之更新。
 
 命令面板展示快捷键时，不维护第二套 shortcut 数据源。`CommandPaletteQuery` 直接从 keybinding registry 的窄接口读取：
 
@@ -641,26 +426,6 @@ type CommandExecutor = {
 3. `handler_error` 和 `partial_success` 可以根据入口展示用户可见失败反馈。
 4. `intent_committed` 不代表后续 runtime effect 成功；若要展示异步 effect 失败，需要独立 runtime effect reporter 设计。
 
-## Raw Service 访问规则
-
-普通 UI 禁止直接访问：
-
-1. `COMMAND_SERVICE`
-2. `COMMAND_ROUTER`
-3. `MENU_SERVICE`
-4. `CONTEXT_KEY_SERVICE`
-5. `WORKBENCH_RUNTIME`
-
-允许访问 raw runtime service 的位置应限于：
-
-1. 根布局 provider。
-2. reader route runtime 装配。
-3. `lib/components/runtime/**` 中的 runtime 组件。
-4. `interaction/workbench/runtime/**`。
-5. `interaction/kernel/**` 内部实现。
-
-这个规则的目的不是隐藏能力，而是保证 UI-facing 语义只有一套：`WORKBENCH` facade + detailed result + query facade。
-
 ## 扩展方式
 
 ### 新增全局命令
@@ -694,28 +459,6 @@ type CommandExecutor = {
 3. 在 reader route 使用 `WORKBENCH_RUNTIME` 注册 reader scope 与 contribution。
 4. UI 执行 reader 命令时使用 `executeReaderCommandDetailed()`。
 
-## 结构性保护
+## 边界测试
 
-当前架构通过结构测试固化关键边界：
-
-1. `interaction` 实现与测试代码不得 import reader 模块。
-2. `interaction/workbench` 实现与测试代码不得 import UI 组件。
-3. scoped command 注册不得通过 `as any` 抹平类型边界。
-4. 根布局不得 provide raw interaction service token 给普通 UI。
-5. 根布局 data 不暴露 app interaction services。
-6. 普通 UI 模块不得使用 raw tokens 或 `WORKBENCH_RUNTIME`。
-
-修改交互模块时，至少需要根据影响范围运行：
-
-1. `pnpm check:desktop`
-2. `pnpm test:desktop`
-3. `pnpm test`
-
-涉及特定子系统时，应优先补充或运行对应测试：
-
-1. commands：`commandService.test.ts`、`commandRouter.test.ts`
-2. menus：`menuService.test.ts`
-3. keybindings：`keybindingManager.test.ts`、`keybindingResolver.test.ts`
-4. workbench runtime：`appServices.test.ts`
-5. reader interaction：`reader/interaction/*.test.ts`
-6. structure：`interaction/remediationStructure.test.ts`
+[结构测试](../apps/desktop/src/lib/interaction/remediationStructure.test.ts) 检查全局交互与阅读器之间的依赖方向、作用域注册类型和 UI 可以访问的服务。

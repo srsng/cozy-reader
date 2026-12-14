@@ -1,19 +1,8 @@
 # Cozy Reader 架构指导建议 —— 以 Rex 为参照
 
-## 文档定位
+本文记录 2026-12-05 基于 `e2995ae` 的架构调研。代码现状、优先级与验收示例均对应当时的版本。多端部署和领域端口的后续决策见[目标架构](target-architecture.md)。
 
-本文是一份**前瞻性架构指导**，不是现状描述，也不是实施计划。它基于对 Superlogical Rex
-（`rex.exe` 客户端 + `rex-server.exe` 服务端）的逆向分析结论，结合本仓库当前代码事实，
-回答一个问题：**一个阅读 app 能从 Rex 的架构里参考什么，落到 Cozy Reader 应该怎么做。**
-
-- 现状描述以 `docs/interaction-architecture.md`、`docs/settings-system/design.md`、
-  各模块 `README.md` 为准；本文与它们冲突时，以它们描述的"已实施"事实为准。
-- 本文所有"现状"论断均附代码出处，可复核；所有"建议"均标注优先级与落点。
-- 参照物 Rex 的分析深度是 PE 结构 / 导入表 / 字符串 / 内嵌协议文档级别，
-  未做函数级反编译；引用其设计时按"协议与模块边界"层面采信，不逐函数对齐。
-
-写作日期：2026-12-05。对应仓库状态：`e2995ae`（settings 重构设计已收敛、公共持久化已落地、
-settings 主体重构未开始；interaction kernel/workbench 已实施并有结构测试）。
+对 Superlogical Rex 的分析来自 PE 结构、导入表、字符串和内嵌协议文档，范围限于协议与模块边界。
 
 ---
 
@@ -133,8 +122,7 @@ scroll_position/cfi/xpointer/href/anchor + [key: string]: unknown`
 - `BookConfig` 还内嵌 `booknotes?: BookNote[]`（`types.ts:543`）——批注既在
   `comments` 表又在 config JSON 里，`AnnotationService.getAnnotations` 读的是
   config 缓存（`AnnotationService.ts:86-89`）。两份真相，靠约定同步。
-- 这违反 settings 设计文档自己定的"同一业务字段只能归属一个 store"原则
-  （`design.md` 核心原则一），只是发生在 reader 域。
+- 同一业务字段由多个 store 持有，容易造成读取结果不一致。
 
 **G5 · 格式分发硬编码，`BookDoc` 接口被 epub 语义渗透**
 
@@ -544,36 +532,9 @@ P0（下一轮 schema 变更前定案，互相独立可并行）
                         4.9 TTS/任务（4.4+4.5 就绪后）
 ```
 
-与在途工作的衔接：
-
-- **settings 主体重构**（`docs/settings-system/progress.md` 阶段 A–G 未开始）：
-  本文 P0 不依赖它，可并行；但 4.3 的"单一真相"原则与它的核心原则一同源，
-  建议重构验收时把 reader 域的双写检查一并纳入结构测试。
-- **TODO "事件系统"**：即本文 4.4，建议按本文的 snapshot+全量替换语义立项，
-  而不是恢复旧事件服务。
-- **TODO "api系统"**：即本文 4.7，建议先做进程内 facade（成本低、复用 kernel），
-  HTTP 出口等第二客户端。
-- **多 tab / 多 webview-window**（TODO 已列）：依赖 4.3 的 owner 语义与
-  4.4 的事件，先于它们做多窗口会复制当前双写问题。
-- **turborepo 改造**（TODO super hard）：与本文正交；若 `domain/` 最终抽成
-  `packages/core`，turborepo 的任务图会有真实消费者，两件事可互相成就。
-
-### 每步的验证纪律（沿用仓库既有规范）
-
-- schema 变更：`pnpm db:gen` → `cargo check -p cozy-database` → 迁移测试
-  （目前仅 0000 一个版本，**P0 落地时正好首次行使多版本升级路径**，
-  务必补"旧库→新库"迁移测试，这是 TODO 已标注的待验证项）。
-- 前端：`pnpm check:desktop` + `pnpm test:desktop`；结构边界用
-  `remediationStructure.test.ts` 同款结构测试固化（禁止双写、禁止裸 parseInt、
-  禁止 service 吞错）。
-- 本文建议不改变 AGENTS.md 的任何既有规则；新增模块遵守
-  "runes 只进 .svelte/.svelte.ts"、组件 PascalCase、测试 `*.test.ts` 约定。
-
 ---
 
-## 七、决策记录（待确认项）
-
-以下取舍本文给了推荐，但属于产品决策，实施前应确认：
+## 七、早期决策选项
 
 | #   | 决策点                            | 本文推荐                            | 备选                                                    |
 | --- | --------------------------------- | ----------------------------------- | ------------------------------------------------------- |
@@ -626,5 +587,4 @@ P0（下一轮 schema 变更前定案，互相独立可并行）
 | 同步占位字段              | `apps/desktop/src/lib/reader/types.ts:549-551`                                               |
 | TTS 仅类型无实现          | 全仓 grep speechSynthesis/edge-tts 无命中                                                    |
 | interaction 三层已实施    | `docs/interaction-architecture.md` + `interaction/remediationStructure.test.ts`              |
-| settings 重构未开始       | `docs/settings-system/progress.md` 阶段表                                                    |
 | 迁移链仅 0000 版本        | `TODO.md:156`                                                                                |

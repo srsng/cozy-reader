@@ -1,30 +1,10 @@
 # Cozy Reader 目标应用架构 —— 多端与服务端书库
 
-## 文档定位
+本文记录 2026-12-05 基于 `0eb8fb9` 的多端设计。代码现状、接口示例与迁移路线对应设计时点。决策记录见第十二节。
 
-本文是 `docs/architecture-guidance.md` 的**续篇与具体化**，不是替代：
+目标是让桌面端和可选的 Web 客户端共享服务端书库。每个客户端保留 WebView 或浏览器环境，由 foliate-js 在本地渲染。Web 端下载整本书后打开，流式阅读不在本次设计范围内。
 
-- guidance 回答"领域层缺什么"（身份 / Locator / 单一真相 / 事件 / 适配器 / FTS5），
-  其 P0–P2 建议与"明确不做"清单**全部继续有效**，本文不重复论证，只引用。
-- 本文回答"应用整体长什么样"：部署形态、客户端/服务端边界、领域端口契约、
-  Rust 领域核心的宿主策略、web 端策略、同步模型，以及**分阶段迁移路线**。
-- 触发本文的新事实：项目明确了两个终极目标——**可选 web 端**、**服务端让多端
-  共享一个书库**；同时确认**没有摆脱 webview 的需求**，foliate-js 继续作为
-  渲染引擎留在每个客户端本地。
-- **流式读书不是需求**（明确排除）。web 端整文件下载后本地打开，不设计
-  HTTP Range 流式阅读；Range 仅是未来可能的性能优化，不进架构。
-
-写作日期：2026-12-05。对应仓库状态：`0eb8fb9`。
-现状论断均附代码出处；接口均为**示意，非最终 API**；决策记录见 §12。
-
-与既有文档的关系：
-
-| 文档                                        | 职责                       | 与本文关系                                          |
-| ------------------------------------------- | -------------------------- | --------------------------------------------------- |
-| `interaction-architecture.md`               | 交互三层（已实施）         | 本文遵守其 Reader 边界；kernel 留在客户端 UI 层     |
-| `architecture-guidance.md`                  | 领域层缺口与 P0–P2（前瞻） | 本文是其部署形态具体化；D4/4.7 被本文演进（见 §12） |
-| `settings-system/design.md` + `progress.md` | settings 重构（在途）      | 本文 SettingsPort 与其对齐，不重新设计 settings     |
-| `crates/_cozy-chat/DESIGN.md`               | axum+WS+broadcast 骨架     | 服务端 crate 复用其形态，不复用其 Matrix 业务       |
+文中的 guidance 指[早期架构调研](architecture-guidance.md)。第十一节记录了跨客户端 API 与早期方案的差异。客户端实现另见[交互架构](interaction-architecture.md)和[设置状态与副作用](settings-system/design.md)。
 
 ---
 
@@ -180,7 +160,7 @@ B 与 C 可共存：同一服务端，多桌面 + 多 web。桌面离线时本�
 | foliate fork ahead 31 / behind 15，改动集中在 paginator/pdf/tts/overlayer           | GitHub compare API（2026-12-05）                                              | 渲染层投入留在客户端；核心不碰渲染                        |
 | `cozy-database-codegen` 已从 Drizzle SQL 生成 Rust 迁移注册                         | `crates/cozy-database/src/db/books.rs`                                        | schema 单一真相可留在 Drizzle，Rust 共享迁移（D9）        |
 | `_cozy-chat/DESIGN.md`：axum+WS+broadcast、独立进程                                 | 该文档                                                                        | 服务端 crate 形态参照                                     |
-| CI 已有 web job + rust job                                                          | `TODO.md:158`                                                                 | 契约测试/迁移测试挂入既有流水线                           |
+| CI 已有 web job + rust job                                                          | `.github/workflows/ci.yml`                                                    | 契约测试/迁移测试挂入既有流水线                           |
 
 ---
 
@@ -343,13 +323,9 @@ crates/
 - 若未来评估：验收标准是 **manifest 等价**（与 foliate 输出逐字段 diff，真实
   书库语料），不是"能打开"；MOBI/KF8 边界最深，最后切。未编译验证任何候选。
 
-### 6.6 strangler 迁移纪律
+### 6.6 渐进迁移
 
-- TS 数据库层（5434 行）**冻结新功能**，只做 P0 必需变更。
-- 核心逐服务实现端口：books → progress → annotations → search → tasks。
-- 每实现一个，本地适配器切换该端口，契约测试必须绿，旧 TS 路径标记退役。
-- 全部切换后：移除 `tauri-plugin-sql` 桌面依赖，TS 数据库层退出运行时
-  （schema/迁移源保留）。**任何时刻桌面端可回退到上一个已绿端口组合**。
+领域核心按 books、progress、annotations、search、tasks 逐项实现端口。每次切换本地适配器时，用同一套契约测试对照新旧实现，保留上一个通过验证的端口组合以便回退。设计目标是所有端口切换后移除桌面端的 `tauri-plugin-sql` 依赖，同时保留 TypeScript 侧的 schema 和迁移源。
 
 ### 6.7 多用户留缝（D11）：单用户实现，owner 维度预留
 
@@ -463,13 +439,7 @@ crates/
 
 ## 九、同步模型（阶段 3，沿用 guidance 4.8）
 
-前提检查清单（**不齐不动工**）：
-
-- [ ] 稳定 UUID 身份（guidance 4.1）
-- [ ] 统一 Locator + TextQuote（guidance 4.2）
-- [ ] 领域事件 snapshot + seq（guidance 4.4）
-- [ ] 软删除墓碑（已有 `deletedAt`）
-- [ ] DeviceId（本文新增，每安装 uuid）
+同步依赖稳定的 UUID、Locator 与 TextQuote、带序号的领域事件快照、软删除标记 `deletedAt` 和每次安装生成的 `DeviceId`。
 
 协议：
 
@@ -521,28 +491,6 @@ crates/
   第二渲染适配器（电纸书/原生，非替换主路径）/ TTS 管线 / agent API /
   E2EE / 多用户 / 对象存储 / 离线 web（若成为真需求）
 ```
-
-依赖与并行：
-
-- 阶段 0 → 1 → 2 → 3 严格串行（每阶段是下一阶段的前置）。
-- **settings 主体重构**（在途，阶段 A–G 未开始）与阶段 0/1 并行；
-  SettingsPort 与其 commandPort 设计对齐，不重复造持久化。
-- **格式解析 crate 推迟**（§6.5，要用再说）：阶段 2 导入解析仍走 foliate JS，
-  核心只存结果；不预选型、不 spike。
-- **多窗口/多 tab**（TODO）依赖阶段 1 单一真相 + 事件，先于它们做多窗口
-  会复制双写问题（guidance 已注）。
-- turborepo 改造（TODO）与本文正交；`domain/ports` 若抽成 `packages/core`，
-  turborepo 任务图有真实消费者。
-
-每阶段验证纪律（沿用 AGENTS.md 与 guidance §六）：
-
-- schema：`pnpm db:gen` → `cargo check -p cozy-database` → 迁移测试（旧→新）。
-- 前端：`pnpm check:desktop` + `pnpm test:desktop`；结构测试
-  （`remediationStructure.test.ts` 同款）固化边界。
-- Rust：`cargo check` / `cargo test`；核心 crate 宿主无关性用编译依赖检查
-  （禁 tauri/axum 出现在 cozy-core 依赖树）。
-- 契约测试：一份套件两份实现，CI web job + rust job 各跑一遍。
-- 服务端：集成测试对测试实例跑契约套件 + 同步追平测试。
 
 ---
 
@@ -675,7 +623,7 @@ guidance 4.7 建议"进程内 facade 复用 interaction kernel 注册表"，其�
 | 持久化 adapter 抽象               | `utils/persistence/adapters/lazyStore.ts`                                          |
 | Drizzle→Rust 迁移 codegen         | `crates/cozy-database/src/db/books.rs`                                             |
 | axum+WS+broadcast 骨架            | `crates/_cozy-chat/DESIGN.md`                                                      |
-| CI web/rust job                   | `TODO.md:158`                                                                      |
+| CI web/rust job                   | `.github/workflows/ci.yml`                                                         |
 | 结构测试范式                      | `apps/desktop/src/lib/interaction/remediationStructure.test.ts`                    |
 | 17 个 @tauri-apps 直依赖文件      | grep `@tauri-apps/`（排除 test），清单见 §8.2 类别                                 |
 
@@ -706,9 +654,3 @@ guidance 4.7 建议"进程内 facade 复用 interaction kernel 注册表"，其�
 | P2 4.9 TTS/任务   | 阶段 2 tasks.rs + 阶段 4 TTS 管线                                             |
 | §五 不做清单      | 全部继承；§1.2 追加本文排除项                                                 |
 | D1–D7             | 继承；D4/D7 被 D8/D13 修订（前提变化）                                        |
-
----
-
-_本文是目标架构设计，不是实施计划。每阶段启动前应以当时代码事实复核 §四，
-并按 §十 验证纪律执行。接口示意非最终 API；D15 已定（sqlx 0.8，已在依赖树），
-格式解析 crate 推迟、要用再说（§6.5）。_

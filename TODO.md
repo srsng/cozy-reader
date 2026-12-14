@@ -112,11 +112,15 @@
 - [ ] 升级tauri等rust依赖，并排除可能的错误
 - [x] md支持渲染数学公式
 - [x] 增强md：table等组件（typography/table.svelte + renderers 18 类 + MarkdownContent 递归渲染已实现）
-- [ ] md渲染优化（人工测试发现，基准样例见 tests/reader/markdown-rendering-sample.md；实现见 docs/design-quickwins-md-render.md，自动化已全绿，交互部分待人工回归）
-    - [x] 徽标链接渲染优化（badge 图链，如 `[![alt](img)](url)`：link.svelte 以 tokens 判定 image-only，去 LinkIcon 与 underline 样式，保留 tooltip 与点击复制）
-    - [x] md内嵌视频默认不播放（双层修复：html.svelte 经 stripMediaAutoplay 剥离 autoplay 补 preload；media block 扩展整块捕获 + Media renderer 原生 video/audio 点击播放，复杂形态回退 html。实测 video 不在 marked 块级标签表、开闭标签曾拆成 inline token 致 DOM 断裂，已修）
-    - [x] details/summary支持优化（details block 扩展整块捕获，内部空行不再截断；Details renderer 原生折叠交互 + 阅读器样式适配。正文 md 递归渲染留作后续增强，现保守原样渲染）
-    - [x] 多个连续html块仅单个换行分隔时，marked 合并成一个 html token/代码块（实例级包装 html tokenizer 按标签配平拆分，嵌套/pre/script/注释不拆；lexer 单测 + SSR 双 figure 断言已固化）
+- [ ] 使用 [Markdown 样例](tests/reader/markdown-rendering-sample.md) 完成人工回归
+    - [ ] 徽标链接与行内图片链接无附加图标或下划线，多个徽标水平排列，点击复制，Ctrl + 点击跳转
+    - [ ] 本地相对路径视频可加载，打开时不自动播放，点击后播放
+    - [ ] `details` 展开和折叠正常，正文不溢出，样式与阅读器一致
+    - [ ] 连续 HTML 容器能分别切换源码视图，独立 `<hr>` 与 Markdown 分隔线样式一致
+- [ ] 验证 EPUB 选区标注弹窗的定位和滚动跟随
+- [ ] 验证重选背景图时保留配置、激活图实时刷新、内置图隐藏按钮、列表操作不遮挡名称
+- [ ] 评估原始 HTML 的过滤策略，以及对现有属性和渲染行为的影响
+- [ ] 确认 Pony 主题的保留范围
 - [x] 书籍drag添加到书架
     - [x] 支持批量添加
 - [x] 找出dev时老是莫名无响应 ( 似乎是 最大化就触发)
@@ -157,9 +161,8 @@
     - [ ] 支持多tab tablist-warper manager
 - [x] 数据库版本管理（drizzle journal → codegen 按版本生成 Migration → tauri-plugin-sql add_migrations 全链路已实装；目前仅 0000 一个版本，多版本升级路径待实际行使）
 - [ ] CI/CD构建
-    - [x] CI 检查流水线（.github/workflows/ci.yml：web job 跑 test/check:desktop/check:database/prettier，rust job 跑 cargo check 数据库两 crate）
-    - [x] CI 补 cozy-reader crate check（源码核实：frontendDist 存在性校验仅在启用 custom-protocol 的 release 分支，该 feature 只由 tauri CLI build 时注入，裸 cargo check 无需前端产物；已加入 ci.yml rust job，待 CI 首跑实测确认；嵌套 Cargo.lock 漂移已清理）
-    - [ ] CD 发布构建
+    - [x] [CI 检查流水线](.github/workflows/ci.yml)
+    - [ ] CD 发布构建，统一 Tauri 与 Cargo 的版本号策略
     - [ ] 支持绿色版
 - [x] 统一格式化既有漂移文件（94 个已 prettier --write，全仓 check 归零；CI prettier 步骤已转为阻塞）
 

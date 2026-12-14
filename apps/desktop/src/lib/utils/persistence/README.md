@@ -2,21 +2,7 @@
 
 `$lib/utils/persistence` 是公共持久化能力模块，不属于 settings 子系统。settings、reader、workspace 或后续其他模块都可以复用它。
 
-## 模块边界
-
-职责：
-
-1. 定义通用 `PersistenceAdapter<T>`。
-2. 提供 `createPersistentWritable()`，把 Svelte writable 与恢复、dirty、防抖保存和手动 flush 组合起来。
-3. 提供具体存储介质 adapter，例如 Tauri `LazyStore` adapter。
-
-禁止：
-
-1. import settings、reader 等业务类型。
-2. 固化文件名、store key 或业务迁移规则。
-3. 在运行期反向读取持久化数据。恢复只发生在创建 store 时，之后由运行时状态单向写回。
-
-本模块不从 `$lib/utils` 主 barrel 导出。调用方应使用 `$lib/utils/persistence` 子路径，避免普通工具入口隐式拉入持久化依赖。
+业务模块提供文件名、存储键和迁移规则，持久化工具只在创建 store 时恢复数据。通过 `$lib/utils/persistence` 子路径导入，避免普通工具入口加载持久化依赖。
 
 ## 生命周期
 
@@ -62,18 +48,13 @@ export const readerPrefs = await createPersistentWritable<ReaderPrefs>({
 });
 ```
 
-## 文件结构
+## 关闭前保存
 
-```text
-persistence/
-  types.ts                # 公共 adapter 与 store 类型
-  persistentWritable.ts   # writable + 恢复/dirty/防抖/flush
-  adapters/
-    lazyStore.ts          # Tauri LazyStore adapter
-```
+[根布局](../../../routes/+layout.svelte) 创建一个 [PendingPersistenceManager](pendingManager.ts)，按唯一 ID 注册保存源，卸载时调用注册返回的清理函数。
 
-## 验证
+- 用户设置和阅读器设置通过 [registerPersistentWritable()](pendingSources.ts) 复用 store 的 `isDirty()` 和 `flush()`。
+- 阅读进度和书籍配置由 [readerStore](../../reader/stores/readerStore.ts) 分别注册。[PendingSaveController](pendingSaveController.ts) 按键保留最新快照，同一键串行写入，保存失败保留待写状态。
 
-```bash
-pnpm --filter @cozy-reader/desktop exec vitest run src/lib/utils/persistence
-```
+[窗口关闭流程](../../components/runtime/windowCloseCoordinator.ts) 调用 `flushAll('app-close')`。并发调用共享同一个 Promise。每轮并行保存所有待写源，期间有新变更就继续下一轮，默认最多五轮。任何源保存失败或超过轮数仍有待写数据时，管理器抛出 `PendingFlushError`，可通过 `report` 查看结果。
+
+关闭流程再次检查 `hasPending()`，确认没有待写数据才保存窗口状态并关闭窗口。发生异常时调用 `reportError()`。
